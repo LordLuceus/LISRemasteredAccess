@@ -306,14 +306,19 @@ Episode 2 adds English tracks for the two storm visions and both eclipse endings
 English in-engine narration covers the Episode 1 classroom and selected scenes in both episodes.
 In Episode 2, visual context follows the spoken answers at dialogue choices.
 Entering a playable room gives its layout. The diner prediction plays at the
-speed of the current demonstration, including after rewind. See the
-[Episode 2 scene coverage](descriptions/episode2-coverage.md) for branches and verification status.
+speed of the current demonstration, including after rewind. Descriptions include
+the railroad rescue, alternate rooftop outcomes, office accusations and both
+eclipse endings.
 
 **Integration status:** the native playback clock, all three descriptions in the
 first movie and keyboard rereading have been exercised in-game. The first movie
 also completed normally through its story sequence. Ending-montage playback has
 also been player-tested. Controller input and pause/focus handling have
 offline coverage only. The native clock reader requires the supported game build.
+Episode 2 has live checks for selected scenes and the Kate-alive ending, not
+every story branch. Its recap and teaser tracks have not been observed playing
+in-game. The detailed coverage ledger is in the source checkout at
+`descriptions/episode2-coverage.md`, not in this tester package.
 
 #### Customizing movie descriptions
 
@@ -766,13 +771,15 @@ python tests/test_release_package.py
 ## Localisation and key names
 
 The game's own labels are already translated by the game. The mod's own text
-is organised under [`src/lang/en/`](src/lang/en/): `interface/` groups announcements
+is installed under `ue4ss/Mods/LISRemasteredAccess/Scripts/lang/en/`:
+`interface/` groups announcements
 by feature, and `scenes/episode1/` and `scenes/episode2/` group scene descriptions
-by location. [`src/lang/en.lua`](src/lang/en.lua) is the small index that loads
+by location. The adjacent `lang/en.lua` is the small index that loads
 those files, not the place to edit their text.
 
-The [language authoring guide](descriptions/languages.md) explains how to edit
-descriptions and create a complete or partial translation. Keep string keys and
+Contributors can find the language authoring guide at `descriptions/languages.md`
+in the source checkout; it is not included in this tester package. It explains
+how to create a complete or partial translation. Keep string keys and
 `{placeholders}` unchanged. The mod follows the game's language setting: it
 chooses an exact language catalogue, its base language if unavailable, or English.
 Missing keys in the chosen catalogue fall back to English. A key missing even
