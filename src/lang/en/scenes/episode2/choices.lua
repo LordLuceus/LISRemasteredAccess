@@ -6,7 +6,7 @@ return {
     scene_e2_choice_truck = "Chloe turns from the driver's seat to face Max. She waits for an answer.",
     scene_e2_choice_office = "Max and Nathan sit across the desk from Wells. Jefferson stands behind Max, and David watches from the other side.",
     scene_e2_choice_juliet_video = "Juliet turns from the video to face Max.",
-    scene_e2_choice_juliet_hall = "Max stands facing Juliet, waiting for her response.",
+    scene_e2_choice_juliet_hall = "Juliet stands facing Max, waiting for her response.",
     scene_e2_choice_dana_bed = "Dana sits on the edge of her pink bed and looks up at Max.",
     scene_e2_choice_dana_reply = "Max rubs the back of her neck as Dana waits.",
     scene_e2_choice_alyssa = "Alyssa looks up at Max beside a door covered with little photographs.",

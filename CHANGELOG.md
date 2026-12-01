@@ -2,6 +2,10 @@
 
 Player-facing changes, newest first.
 
+## In development — 2026-11-30
+
+- Corrected Juliet's hallway choice description: Juliet is waiting for Max's response, not the other way round.
+
 ## In development — 2026-11-28
 
 - Corrected three Episode 2 journal photo descriptions: the locked rabbit sketch no longer claims to show a bird, Chloe lies on a rusty car hood rather than a couch, and the doe's photograph now makes clear that the clearing appears empty.
