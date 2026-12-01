@@ -42,6 +42,11 @@ context of reply prompts. This is not the dialogue-option reader. The current
 Episode 1 text is in [choices.lua](../src/lang/en/scenes/episode1/choices.lua).
 [`main.lua`](../src/main.lua) calls `dialogue_scene.key` and handles queued choice
 narration, repetition and cancellation when the prompt changes.
+The answer list remains automatic at each prompt, but identical description text
+is not appended again between replies. `dialogue/framing.lua` keeps that history
+separate from speech ownership and widget lifetime. The existing control sample
+resets it on confirmed free movement or a world change, not when an answer is
+chosen or a view disappears between lines. Changed descriptions still speak.
 
 Each registration binds a world and one or more complete English answer sets to
 a text key. Answer order is sorted because it can change on rewind; the same

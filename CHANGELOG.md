@@ -4,6 +4,7 @@ Player-facing changes, newest first.
 
 ## In development — 2026-11-30
 
+- Unchanged visual descriptions no longer repeat after every set of dialogue answers. Changed descriptions still speak, and descriptions return for a later conversation after free movement or a location change.
 - Corrected Juliet's hallway choice description: Juliet is waiting for Max's response, not the other way round.
 
 ## In development — 2026-11-28

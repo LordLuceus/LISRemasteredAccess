@@ -196,6 +196,7 @@ local journal_open=false
 local journal_move -- defined with the journal step below
 local choices=require("dialogue.choices")
 local dialogue_scene=require("cutscenes.dialogue")
+local choice_history=require("dialogue.framing").new()
 function choice_scene.cancel()
     if not choice_scene.key then return end
     choice_scene.key=nil
@@ -374,11 +375,13 @@ local function choices_step()
     choices.tick()
     local text,options=choices.due(controls.using_gamepad())
     if text then
-        local shot=dialogue_scene.key(scanner.controller,options)
+        local shot,world=dialogue_scene.key(scanner.controller,options)
         if shot and speech.focused()==true then
             choice_scene.key=shot
-            text=text.." "..l10n.text(shot)
-            say(text,true,choice_scene)
+            local description=l10n.text(shot)
+            local changed=choice_history:changed(world,description)
+            if changed then text=text.." "..description end
+            if say(text,true,choice_scene) and changed then choice_history:remember(description) end
         else say(text,true) end
         local d={};for _,o in ipairs(options) do d[#d+1]=tostring(o.slot) end
         log("choice_announce slots="..table.concat(d,",").." spoken="..text)
@@ -879,6 +882,9 @@ local function main_step()
                 elseif reason=="cinematic_movement_track" or reason=="input_ignored" then state="none" end
             end
             local event=control:update(state,os.clock())
+            -- An empty/hidden choice widget also occurs between replies. Only
+            -- confirmed free control (or a world change) ends description history.
+            choice_history:observe(world,state=="control" and control:has_control() and not choices.options())
             if event then
                 log("control "..event)
                 if speech.play then speech.play(speech.audio_dir..(event=="lost" and "control_lost.wav" or "control_back.wav")) end

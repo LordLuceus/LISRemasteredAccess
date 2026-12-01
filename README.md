@@ -492,6 +492,12 @@ after its updates settle. Press the number to answer; Home reads the current lis
 while Ctrl+Home repeats the last announcement. On a controller the face button
 for each answer is named instead, and pressing it works as usual.
 
+The visual description after the answers is spoken again only when it changes,
+not for every reply in the same conversation. Returning to free movement or
+changing locations resets this, so a later conversation gets its description.
+Home still reads the full current answer list; Ctrl+Home repeats what was last
+announced, including the description if that announcement contained it.
+
 ### Tutorial prompts
 
 When the game shows a tutorial prompt, the mod reads it once, without cutting

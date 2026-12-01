@@ -129,16 +129,19 @@ function M.key(controller, options)
     local levels = prompts[table.concat(labels, "\31")]
     if not levels then return nil end
 
-    local ok, key = pcall(function()
+    local ok, key, world_name = pcall(function()
         local player = controller()
         if not player or not player:IsValid() then return nil end
         local language = player:GetCurrentLanguage()
         if type(language) ~= "string" then language = language:ToString() end
         if language ~= "en" then return nil end
         local world = player:GetWorld()
-        if world:IsValid() then return levels[world:GetFName():ToString()] end
+        if world:IsValid() then
+            local name=world:GetFName():ToString()
+            return levels[name],name
+        end
     end)
-    if ok then return key end
+    if ok then return key,world_name end
 end
 
 return M
