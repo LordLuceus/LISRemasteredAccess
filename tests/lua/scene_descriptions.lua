@@ -245,6 +245,32 @@ do
     check(not heard:find('backyard',1,true),'room readout respects language')
     language='en';scanner.command('describe')
     check(heard:find('backyard',1,true),'returning to a room restores its description')
+    local settings=require('descriptions.rooms')
+    check(settings.objects==nil,'room settings do not absorb object-specific descriptions')
+    for _,catalogue in ipairs({'descriptions.episode1_rooms','descriptions.episode2_rooms'}) do
+        local names={}
+        for key,text in pairs(require(catalogue)) do
+            if type(text)=='string' then names[#names+1]=key end
+        end
+        table.sort(names)
+        for _,key in ipairs(names) do
+            local text=require(catalogue)[key]
+            check(settings[key]==text,'shared setting matches authored room '..key)
+            location=key;scanner.command('next')
+            check(not heard:find(text,1,true),'cycling omits setting '..key)
+            scanner.command('describe')
+            check(heard:find('Swing',1,true)==1 and heard:find(text,1,true),'first Home adds setting after object '..key)
+            scanner.command('describe')
+            check(not heard:find(text,1,true),'later Home keeps only object '..key)
+        end
+    end
+    location='E2_2A_Diner_LD';language='fr';scanner.command('describe')
+    check(not heard:find(settings[location],1,true),'Episode 2 setting respects language')
+    language='en';scanner.command('describe')
+    check(heard:find(settings[location],1,true),'non-English read did not consume Episode 2 setting')
+    location='E2_2A_DinerPark_LD';scanner.command('next')
+    location='E2_2A_Diner_LD';scanner.command('describe')
+    check(heard:find(settings[location],1,true),'return to Episode 2 room restores setting')
     sources.collect=function()
         sources.room='E1_2A_Toilets_LD'
         return {{id='Map:PersistentLevel.LiSInteractionActor_Graffiti_3',

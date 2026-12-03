@@ -75,7 +75,7 @@ function M.command(cmd,expected_id,repeat_request)
             if e and not expected_id and M.request_world_look and M.request_world_look(e,c,reread_world_object) then return true end
             local descriptions=require("descriptions.episode1_rooms")
             if sources.room and sources.room~=described_room then
-                setting=descriptions[sources.room]
+                setting=require("descriptions.rooms")[sources.room]
                 if setting then described_room=sources.room end
             end
             local objects=e and descriptions.objects[e.sublevel]

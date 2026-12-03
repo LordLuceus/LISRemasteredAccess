@@ -64,15 +64,17 @@ prompts, rewind and repeat. Existing choice checks are in
 
 ## Room context
 
-[`descriptions/episode1_rooms.lua`](../src/descriptions/episode1_rooms.lua) provides
-setting text for scanner room identities. The room-change block in
-[`main.lua`](../src/main.lua) currently imports that table directly. It waits for
-a stable playable-room reading and avoids competing with scenes, movies and
-choices; preserve those boundaries. Room names alone are not setting descriptions.
+[`descriptions/rooms.lua`](../src/descriptions/rooms.lua) combines the Episode 1
+and Episode 2 setting tables for scanner room identities. Both the room-change
+block in [`main.lua`](../src/main.lua) and the first Home scanner read use it.
+Room-entry announcements wait for a stable playable-room reading and avoid
+competing with scenes, movies and choices; Episode 2 also waits for quiet
+dialogue. Preserve those boundaries. Room names alone are not setting descriptions.
 
 Inventory the new episode's playable locations and meaningful changed settings.
-Creating an `episode2_rooms.lua` file alone will not load it: explicitly extend
-the consumer or introduce a shared catalogue loader with preservation tests.
+Register each new episode's room table in the shared setting catalogue, and test
+both automatic entry and first-scanner-read behavior. Object/Look descriptions
+have separate consumers; do not merge their entries into the setting catalogue.
 Verify actual scanner room identities and entry behaviour; a volume or authored
 actor existing in a map does not prove that the player can enter or select it.
 Reuse accepted setting details without repeating them before every object.

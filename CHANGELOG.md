@@ -2,6 +2,10 @@
 
 Player-facing changes, newest first.
 
+## In development — 2026-12-03
+
+- Episode 2 room descriptions now repeat on the first Home scanner read in a room, matching Episode 1. Later reads and object cycling stay brief.
+
 ## In development — 2026-12-02
 
 - “Way to” room entries now walk toward an available interactable in the destination room using normal object navigation, rather than requiring their saved custom route. They never activate the object and still check that Max reached the room. Rooms with no suitable interactable retain the existing doorway route.

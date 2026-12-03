@@ -846,7 +846,7 @@ local function main_step()
                         if r~=room_spoken then
                             room_spoken=r
                             local name=rooms.room_name(r)
-                            local setting=game_language=="en" and (episode2_setting or require("descriptions.episode1_rooms")[r])
+                            local setting=game_language=="en" and require("descriptions.rooms")[r]
                             if setting and not narration_busy then
                                 say(setting,not episode2_setting)
                                 log("room described="..r)

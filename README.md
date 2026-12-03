@@ -153,6 +153,11 @@ highlight or perform its usual action.
 
 ### Rooms
 
+In supported Episode 1 and 2 rooms, the first scanner read with Home (D-pad up)
+includes the room description after the selected object. Cycling objects and
+later reads stay brief; entering another room makes its description available
+on the first scanner read there.
+
 Indoors, the scanner lists only the room you are in, plus its exits and the
 doors that lead out of it, including ones you have just come through, such as
 the sliding door back in from the garden. A room reached through an open
