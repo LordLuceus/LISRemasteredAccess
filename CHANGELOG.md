@@ -2,6 +2,10 @@
 
 Player-facing changes, newest first.
 
+## In development — 2026-12-02
+
+- “Way to” room entries now walk toward an available interactable in the destination room using normal object navigation, rather than requiring their saved custom route. They never activate the object and still check that Max reached the room. Rooms with no suitable interactable retain the existing doorway route.
+
 ## In development — 2026-11-30
 
 - Unchanged visual descriptions no longer repeat after every set of dialogue answers. Changed descriptions still speak, and descriptions return for a later conversation after free movement or a location change.

@@ -86,7 +86,9 @@ M.sweep_blocker=sweep_blocker
 -- depending on where the search starts. A search that never got close (a
 -- walled-off area) is not retried, so a real "no route" stays quick.
 M.NEAR_MISS=400
-function M.planner(controller,pawn,start,target,reach,corridor)
+-- Optional accept(point) narrows arrival for room ways only; ordinary object
+-- searches retain their usual radius. It applies to both grid resolutions.
+function M.planner(controller,pawn,start,target,reach,corridor,accept)
     local sampler=function(x,y,zref)
         local z,why=ground(controller,pawn,x,y,zref+150)
         if not z then return nil,why end
@@ -95,7 +97,18 @@ function M.planner(controller,pawn,start,target,reach,corridor)
         return z
     end
     local corner=function(a,b)return sweep_blocker(controller,pawn,a,b)==nil end
-    local g=grid.new(start,target,{sample=sampler,corner=corner,reach=reach,corridor=corridor})
+    local function constrain(g)
+        if accept then
+            local is_goal=g.is_goal
+            function g:is_goal(i,j,z)
+                if not is_goal(self,i,j,z) then return false end
+                local x,y=self:pos(i,j)
+                return accept({X=x,Y=y,Z=z})==true
+            end
+        end
+        return g
+    end
+    local g=constrain(grid.new(start,target,{sample=sampler,corner=corner,reach=reach,corridor=corridor}))
     local p={g=g,controller=controller,pawn=pawn,retried=false,reports={}}
     -- Returns "running", "found" (p.waypoints) or "failed" (p.reason).
     function p:step(budget)
@@ -105,7 +118,7 @@ function M.planner(controller,pawn,start,target,reach,corridor)
             for _,line in ipairs(self.g:report(100)) do self.reports[#self.reports+1]=line end
             M.log(string.format("offmesh_plan retry closest=%.0f cell=35",self.g.best_d))
             self.first=self.g
-            self.g=grid.new(start,target,{sample=sampler,corner=corner,reach=reach,corridor=corridor,cell=35,max_samples=10000})
+            self.g=constrain(grid.new(start,target,{sample=sampler,corner=corner,reach=reach,corridor=corridor,cell=35,max_samples=10000}))
             return "running"
         end
         if st=="found" then
@@ -136,9 +149,11 @@ end
 -- done(result, remaining_cm) when the walk ends; result as the navmesh
 -- follower's: arrived_test_region, cancelled, stalled, timeout, or a hand-over
 -- reason (cinematic_movement_track, input_ignored, paused).
-function M.walk(controller,pawn,waypoints,done)
+-- accept, when supplied, keeps the final 30 cm tolerance from stopping on the
+-- wrong side of a room boundary. Ordinary object walking has no extra condition.
+function M.walk(controller,pawn,waypoints,done,accept)
     if M.active then M.stop("busy") end
-    local s={controller=controller,pawn=pawn,wps=waypoints,i=1,done=done,t0=os.clock()}
+    local s={controller=controller,pawn=pawn,wps=waypoints,i=1,done=done,accept=accept,t0=os.clock()}
     local total=0;local prev=feet(pawn)
     for _,w in ipairs(waypoints) do total=total+horizontal(prev,w);prev=w end
     s.limit=math.max(15,math.min(120,total/100*2.5))
@@ -171,7 +186,9 @@ function M.tick()
         local w=s.wps[s.i]
         local last=s.i==#s.wps
         local d=horizontal(p,w)
-        if d<=(last and 30 or 45) then
+        -- At the point itself, stop even if the room read failed; the owner's
+        -- final vote reports failure rather than steering with a zero divisor.
+        if d<=(last and 30 or 45) and (not last or not s.accept or s.accept(p) or d<1) then
             if last then M.stop("arrived_test_region");return end
             s.i=s.i+1;w=s.wps[s.i];d=horizontal(p,w)
         end

@@ -39,6 +39,25 @@ local function feet(pawn)
     local c=pawn.CapsuleComponent;local p=point(c:K2_GetComponentLocation());p.Z=p.Z-c:GetScaledCapsuleHalfHeight();return p
 end
 local function speak(key,params)if key=="" then return end;M.say(M.text(key,params))end
+-- Room ways use normal object navigation, but proximity is not room arrival.
+local function in_room(controller,pawn,entry,position)
+    if not entry.way_room then return true end
+    local ok,room=pcall(function()
+        local sources=require("scanner.sources")
+        return sources.standing_room(controller,position or pawn:K2_GetActorLocation(),sources.room or entry.way_from)
+    end)
+    return ok and room==entry.way_room,room
+end
+local function room_outcome(outcome,controller,pawn,entry,result)
+    if outcome.say~="walk_arrived" then return end
+    local inside,room=in_room(controller,pawn,entry)
+    if not inside then
+        emit("way_arrival_not_in_room expected="..entry.way_room.." actual="..tostring(room))
+        local takeover=result=="cinematic_movement_track" or result=="input_ignored" or result=="paused"
+        outcome.say=takeover and "walk_interrupted" or "walk_no_route"
+        outcome.params={name=entry.name}
+    end
+end
 -- Point `extra` cm past `centre`, continuing the horizontal line from `from`.
 function M.beyond(from,centre,extra)
     local dx,dy=centre.X-from.X,centre.Y-from.Y
@@ -99,7 +118,12 @@ local function start_offmesh(controller,pawn,entry,target,why,quiet)
     -- interaction zone instead"). A margin keeps the stop inside the zone.
     local reach=entry.reach or (entry.stand and 60 or 150)
     if entry.zone and entry.zone-M.ZONE_MARGIN>reach then reach=entry.zone-M.ZONE_MARGIN;emit(string.format("offmesh_zone reach=%.0f",reach)) end
-    local p=offmesh.planner(controller,pawn,from,target,reach,corridor)
+    local accept=nil
+    if entry.way_room then
+        local height=pawn.CapsuleComponent:GetScaledCapsuleHalfHeight()
+        accept=function(p)return in_room(controller,pawn,entry,{X=p.X,Y=p.Y,Z=p.Z+height}) end
+    end
+    local p=offmesh.planner(controller,pawn,from,target,reach,corridor,accept)
     local s={controller=controller,pawn=pawn,offmesh=true,planning=true,armed=not M.moving()}
     M.active=s
     local t0,told=os.clock(),false
@@ -154,14 +178,21 @@ local function start_offmesh(controller,pawn,entry,target,why,quiet)
                 emit(string.format("offmesh_closest closest=%.0f now=%.0f waypoints=%d",p.closest_d,now_d,#p.closest_waypoints))
                 s.planning=false
                 speak("walk_closest_start",{name=entry.name})
-                offmesh.walk(controller,pawn,p.closest_waypoints,function(result)
+                offmesh.walk(controller,pawn,p.closest_waypoints,function(result,remaining)
                     if M.active~=s then return end
                     M.active=nil
                     emit("leg_end result="..result.." leg=closest")
                     if result=="cancelled" then speak("walk_stopped");return end
+                    if entry.way_room then
+                        local w=plan.new(entry.name,{p.closest_waypoints[#p.closest_waypoints]});w:next_leg()
+                        local outcome=w:leg_result(result,remaining)
+                        room_outcome(outcome,controller,pawn,entry,result)
+                        if outcome.say then speak(outcome.say,outcome.params) end
+                        return
+                    end
                     local d=p.closest_d;pcall(function()local f=feet(pawn);d=math.sqrt((f.X-target.X)^2+(f.Y-target.Y)^2)end)
                     speak("walk_closest_arrived",{name=entry.name,value=require("scanner.readout").metres(d)})
-                end)
+                end,accept)
                 return
             end
             M.active=nil;speak("walk_no_route",{name=entry.name});return
@@ -173,6 +204,7 @@ local function start_offmesh(controller,pawn,entry,target,why,quiet)
             M.active=nil
             local w=plan.new(entry.name,{p.waypoints[#p.waypoints]});w:next_leg()
             local outcome=w:leg_result(result,remaining)
+            room_outcome(outcome,controller,pawn,entry,result)
             emit("leg_end result="..result.." leg=offmesh")
             if entry.kind=="guide" and result~="arrived_test_region" and result~="arrived" and result~="cancelled" then
                 local key,params=M.stalled_guide(entry,result)
@@ -184,7 +216,7 @@ local function start_offmesh(controller,pawn,entry,target,why,quiet)
                 if instead then speak(instead);return end
             end
             if outcome.say then speak(outcome.say,outcome.params) end
-        end)
+        end,accept)
     end)
     return true
 end
@@ -229,6 +261,16 @@ end
 function M.start(controller,entry,quiet)
     if M.active then speak(plan.refusal("busy"));return false end
     if not entry then speak(plan.refusal("no_target"));return false end
+    if entry.way_target then
+        local way=entry
+        emit("way_target object="..tostring(way.way_target.id).." room="..tostring(way.way_room))
+        entry={};for k,v in pairs(way.way_target) do entry[k]=v end
+        -- Keep scanner identity/speech without changing the selected object.
+        entry.id=way.id;entry.name=way.name or way.label;entry.label=way.label
+        entry.kind="interaction";entry.way_room=way.way_room;entry.way_from=way.way_from
+        entry.way_target=nil;entry.way_via=nil;entry.way_avoid=nil
+        for _,k in ipairs({"pos","stand"}) do if entry[k] then entry[k]=point(entry[k]) end end
+    end
     -- Every message names the target; an entry built outside the scanner list
     -- may only have its label.
     if not entry.name then entry.name=entry.label or "?" end
@@ -262,7 +304,7 @@ function M.start(controller,entry,quiet)
     -- the player could already use the object.
     if entry.actor and quiet~=true and entry.kind=="interaction" then
         local rok,near=pcall(M.in_reach,controller,entry)
-        if rok and near==true then emit("start target="..entry.name.." already_in_reach");speak("walk_in_reach",{name=entry.name});return false end
+        if rok and near==true and in_room(controller,pawn,entry) then emit("start target="..entry.name.." already_in_reach");speak("walk_in_reach",{name=entry.name});return false end
     end
     local sok,start=route.project(controller,feet(pawn))
     local target=entry.stand or entry.pos
@@ -318,7 +360,7 @@ function M.tick()
     -- to the standing point (user, 31 Oct). Final leg, objects only.
     if s and follow.active and s.entry and s.entry.kind=="interaction" and s.entry.actor and s.walk.index>=#s.walk.legs then
         local rok,near=pcall(M.in_reach,s.controller,s.entry)
-        if rok and near==true then follow.stop("arrived") end
+        if rok and near==true and in_room(s.controller,s.pawn,s.entry) then follow.stop("arrived") end
     end
     follow.tick()
     if not s or follow.active then return end
@@ -335,20 +377,7 @@ function M.tick()
         end
     end
     local outcome=s.walk:leg_result(result,last_remaining)
-    if outcome.say=="walk_arrived" and s.entry and s.entry.way_room then
-        -- Distance/cutscene/stall tolerance alone is not entry into a room.
-        -- Match the scanner's five-sample vote and exact actor-position getter.
-        local ok,room=pcall(function()
-            local sources=require("scanner.sources")
-            return sources.standing_room(s.controller,s.pawn:K2_GetActorLocation(),sources.room or s.entry.way_from)
-        end)
-        if not ok or room~=s.entry.way_room then
-            emit("way_arrival_not_in_room expected="..s.entry.way_room.." actual="..tostring(room))
-            local takeover=result=="cinematic_movement_track" or result=="input_ignored" or result=="paused"
-            outcome.say=takeover and "walk_interrupted" or "walk_no_route"
-            outcome.params={name=s.walk.target}
-        end
-    end
+    if s.entry then room_outcome(outcome,s.controller,s.pawn,s.entry,result) end
     emit("leg_end result="..result.." leg="..s.walk.index)
     if outcome.continue then start_leg(s);return end
     M.active=nil

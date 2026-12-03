@@ -691,6 +691,23 @@ end
 -- room from the floor under Max (the object vote where no room floor is
 -- found: open areas built as one level, or a missed trace), doors judged by
 -- the floors around them, then the filter.
+-- Choose from the exact available interaction entries used when F4 exposes the
+-- full list. Do not retain actors in the room-way route cache or invent points.
+-- Doors can be usable from the wrong side of a boundary; prefer room contents.
+function M.way_target(entries,target,p)
+    local best,distance
+    for _,e in ipairs(entries) do
+        if e.kind=="interaction" and e.actor and e.sublevel==target
+            and not e.is_door and not e.door_like and e.pos then
+            local at=e.stand or e.pos
+            local d=(at.X-p.X)^2+(at.Y-p.Y)^2+(at.Z-p.Z)^2
+            if not best or d<distance or (d==distance and tostring(e.id)<tostring(best.id)) then
+                best,distance=e,d
+            end
+        end
+    end
+    return best
+end
 function M.by_room(controller,out,p)
     local world=nil;pcall(function()
         local w=controller:GetWorld()
@@ -738,7 +755,10 @@ function M.by_room(controller,out,p)
     if room and how=="floor" then
         for _,w in ipairs(ways_from(controller,out,room,p)) do
             local name=rooms.room_name(w.room)
-            kept[#kept+1]={id="way:"..w.room,label=M.text("room_way",{name=rooms.way_name(name)}),pos=w.pos,stand=w.pos,kind="goal",way_via=w.via,way_avoid=w.avoid,way_room=w.room,way_from=room}
+            local target=M.way_target(out,w.room,p)
+            kept[#kept+1]={id="way:"..w.room,label=M.text("room_way",{name=rooms.way_name(name)}),
+                pos=target and target.pos or w.pos,stand=target and (target.stand or target.pos) or w.pos,
+                kind="goal",way_target=target,way_via=w.via,way_avoid=w.avoid,way_room=w.room,way_from=room}
         end
     end
     -- When the room changes, which objects of that room were dropped and why

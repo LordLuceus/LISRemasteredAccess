@@ -159,13 +159,19 @@ the sliding door back in from the garden. A room reached through an open
 connection can be listed as a way, such as "Way to the bathroom". A listed
 door represents its own opening, not every entrance to that room. For example,
 the garage's eastern entrance stays available while the hall door is locked.
-Autowalk follows the chosen entrance rather than switching back to the hall.
+When a usable interactable is available in the destination room, a way walks
+toward that object using the same routing as selecting it with F4's room filter
+off. It uses the object's approach point and the normal navigation fallback,
+not a saved custom route. It does not activate the object. If no suitable
+interactable is available, the existing doorway route remains the fallback.
 Look and Test door entries remain available; their presence does not mean the
 door is passable. Ways refresh
 after movement or within a few seconds, including when none were found.
 Arrival at a room way checks the actual room, not just distance to its doorway.
-The garage entry, return and near-hall boundary were verified in game with the
-filter on. Coverage still depends on the game's navigation and room geometry;
+The older doorway route's garage entry, return and near-hall boundary were
+verified in game with the filter on. The interactable-backed ways have also
+been tested in play and have offline regression coverage. Room-way
+discovery still depends on the game's navigation and room geometry;
 not every connection is guaranteed. Opening/closing-door transitions and
 performance in larger scenes have not yet been verified.
 The first time you use the scanner in a room, it tells you how many objects
