@@ -11,8 +11,8 @@ local function register(room,actor,entry)
     table.insert(worlds[world],entry)
 end
 
-local function fixed(room,actor,facts,line,aliases)
-    local entry={facts=facts,description=function()return line end}
+local function fixed(room,actor,facts,line,aliases,selected_lines)
+    local entry={facts=facts,description=function()return line end,selected_lines=selected_lines}
     register(room,actor,entry)
     -- Copies share their Look facts, but Home can select any instance.
     for _,alias in ipairs(aliases or {}) do
@@ -25,18 +25,23 @@ for _,catalogue in ipairs(require("descriptions.world_catalogues")) do
     catalogue.register(register,fixed)
     for room,entries in pairs(catalogue.fixed) do
         for _,entry in ipairs(entries) do
-            fixed(room,entry[1],entry[2],entry[3],entry[4])
+            fixed(room,table.unpack(entry))
         end
     end
 end
 
 local function object_for(entry)
     local room=objects[entry.sublevel]
-    return room and room[entry.id:match("PersistentLevel%.([^%.]+)$")]
+    if not room then return end
+    local actor=entry.id:match("PersistentLevel%.([^%.]+)$")
+    return room[actor],actor
 end
 
 function M.describe(entry,controller)
-    local object=object_for(entry)
+    local object,actor=object_for(entry)
+    if object and object.selected_lines and object.selected_lines[actor] then
+        return object.selected_lines[actor]
+    end
     if object then return object.description(availability.fact_reader(controller)) end
 end
 

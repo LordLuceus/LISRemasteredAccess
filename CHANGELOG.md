@@ -2,6 +2,10 @@
 
 Player-facing changes, newest first.
 
+## In development — 2026-12-05
+
+- Added English descriptions for Episode 3 world objects, including the dorm slates, pool graffiti, breakfast choices and objects inside Frank’s RV. Look plays the description after dialogue. Home or D-pad up reads it again.
+
 ## In development — 2026-12-03
 
 - Added English descriptions for Episode 3 movies, scenes, room settings and dialogue choices, including the pool conversation, the diner investigation and the childhood photograph. Added visual descriptions for all 136 Episode 3 close-up images, including Rachel’s photographs and letters.

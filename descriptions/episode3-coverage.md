@@ -18,6 +18,36 @@ The Windows package census found 180 Episode 3 maps, including streamed and pers
 
 The scanner has settings for 22 locations. The picture viewer uses exact texture identities for 136 English close-ups, with automatic speech delayed for associated game voice lines. The journal already contains the ten Episode 3 photo slots. [Close-up catalogue](episode3.en.json) and [world Look registrations](../src/descriptions/episode3_world_objects.lua)
 
+## World objects
+
+The 155 world targets have 190 enabled Look branches across 21 playable maps. This uses the same native action filter as the [Episode 2 inventory](episode2-inventory.md). A target can offer a close-up or a timed camera on another branch. Existing registrations for those branches and for actions such as hiding William's keys are additional to these totals. The unused Nightmare art classroom and hallway contain another ten targets, all outside playable progression.
+
+| Streamed map | World targets | Look branches |
+| --- | ---: | ---: |
+| `E3_1A_Bathroom_LD` | 2 | 3 |
+| `E3_1A_Corridor_LD` | 6 | 7 |
+| `E3_1A_DanaRoom_LD` | 4 | 5 |
+| `E3_1A_MaxRoom_LD` | 6 | 11 |
+| `E3_1A_VicRoom_LD` | 6 | 6 |
+| `E3_1B_CampusB_LD` | 6 | 8 |
+| `E3_2A_ArtClass_LD` | 3 | 4 |
+| `E3_2A_Corridor_LD` | 12 | 14 |
+| `E3_2A_PrinOffice_LD` | 12 | 12 |
+| `E3_2A_SciClass_LD` | 4 | 4 |
+| `E3_3A_SwimPool_LD` | 33 | 37 |
+| `E3_5A_Bathroom_LD` | 3 | 3 |
+| `E3_5A_ChloeRoom_LD` | 8 | 18 |
+| `E3_5A_Corridor_LD` | 1 | 1 |
+| `E3_5B_Garage_LD` | 2 | 4 |
+| `E3_5B_Garden_LD` | 1 | 1 |
+| `E3_5B_LivingRoom_LD` | 9 | 10 |
+| `E3_6B_DinerPark_LD` | 12 | 13 |
+| `E3_6B_Diner_LD` | 10 | 12 |
+| `E3_6B_InsideRV_LD` | 11 | 13 |
+| `E3_8A_LivingRoom_LD` | 4 | 4 |
+
+The catalogue matches the streamed map, actor instance and triggered fact. Object bindings, prop artwork and the native story conditions distinguish similar targets, including the four fallen birds, the two diner inscriptions and the dorm slates after each rooftop outcome. An isolated pool run selected the ten available graffiti targets, both mirrors and the vending machine. A diner run selected Frank's beer, the inscription on the surviving-Kate route, the school poster and the TV. A dorm run showed Taylor at the sinks, the lipstick smear, Max’s and Taylor’s slates, Dana’s sticker and Lisa in her pot. All three runs returned to the native menu and verified the real profile hashes. Other branches were checked against shipped data and the available art and footage. Live coverage is sampled.
+
 ## Evidence and limits
 
 Remastered gameplay, frames from the installed Windows movies, and the shipped dialogue graphs and scene clocks supplied the timing and staging. Isolated chapter entries covered the dorm, campus, school, pool, Price house, diner, RV, truck, childhood kitchen and changed campus. Separate staged previews checked the road outcome, gun choice, family confrontation, declined kiss, money theft, key finder and last optional photograph. A staged preview can omit a prop or character supplied by prior gameplay. Normal footage supplied those details. [Remastered chapter walkthrough](https://www.youtube.com/watch?v=NXfEwKVFdcM) and [alternate decisions footage](https://www.youtube.com/watch?v=kF-TtWP-YJ4)

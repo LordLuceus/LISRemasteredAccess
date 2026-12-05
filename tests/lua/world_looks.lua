@@ -119,7 +119,40 @@ local ok,err=pcall(function()
     states.E2_4C_KateIsDead = true
     assert(looks.describe(memorial, controller):find("candles", 1, true))
     states.E2_4C_KateIsDead, states.E2_4C_KateIsAlive = false, true
-    assert(looks.describe(memorial, controller):find("slate", 1, true))
+    assert(looks.describe(memorial, controller):find("POLICE LINE DO NOT CROSS", 1, true))
+    local plate = {sublevel="E3_5B_LivingRoom_LD", id="PersistentLevel.LiSInteractionActor_Plate_1"}
+    assert(looks.describe(plate, controller) == nil)
+    states.E3_5B_LivingRoom_LD_BreakfastPancakes = true
+    assert(looks.describe(plate, controller):find("pancakes", 1, true))
+    states.E3_5B_LivingRoom_LD_BreakfastPancakes, states.E3_5B_LivingRoom_LD_BreakfastEggs = false, true
+    assert(looks.describe(plate, controller):find("bacon", 1, true))
+    local board = {sublevel="E3_1A_Corridor_LD", id="PersistentLevel.LiSInteractionActor_TaylorSlate_21"}
+    assert(looks.describe(board, controller):find("Praying for a fast recovery", 1, true))
+    states.E2_4C_KateIsDead, states.E2_4C_KateIsAlive = true, false
+    assert(looks.describe(board, controller):find("My prayers for you", 1, true))
+    local mirror = {sublevel="E3_1A_Bathroom_LD", id="PersistentLevel.LiSInteractionActor_Mirror2_2"}
+    states.E2_1A_MIN_EraseKateLink = false
+    assert(looks.describe(mirror, controller):find("FOR OUR SINS", 1, true))
+    states.E2_1A_MIN_EraseKateLink = true
+    assert(looks.describe(mirror, controller) == "A broad smear of red lipstick crosses the bathroom mirror.")
+    catalogue_checks = catalogue_checks + 7
+
+    local chloe = {sublevel="E3_3A_SwimPool_LD", id="PersistentLevel.LiSInteractionActor_CHChloe_0"}
+    assert(looks.describe(chloe, controller) == nil)
+    states.E3_3A_SwimPool_LD_StealthOn, states.SwimPool_SideChosen = false, false
+    assert(looks.describe(chloe, controller):find("entrance hall", 1, true))
+    states.SwimPool_SideChosen, states.E3_3A_PoolsLightsON = true, false
+    assert(looks.describe(chloe, controller):find("in the dark", 1, true))
+    states.E3_3A_PoolsLightsON = true
+    assert(looks.describe(chloe, controller) == nil, "the lights come on before Chloe dives")
+    states.E3_3A_SwimPool_LD_ChloeIsInThePool = true
+    assert(looks.describe(chloe, controller):find("swims in the illuminated pool", 1, true), "Home during Speak04")
+    states.E3_3A_SwimPool_LD_StealthOn = true
+    assert(looks.describe(chloe, controller):find("crouches", 1, true))
+    states.CanLeaveWithChloe = true
+    assert(looks.describe(chloe, controller):find("waits for Max beside the lockers", 1, true))
+    catalogue_checks = catalogue_checks + 7
+
     local sink = {sublevel="E3_8A_LivingRoom_LD", id="PersistentLevel.LiSInteractionActor_StashSink_7"}
     local stash = "E3_8A_LivingRoom_StashSink_Interact01_Triggered"
     assert(looks.describe(sink, controller) == nil)
@@ -351,7 +384,8 @@ local ok,err=pcall(function()
                 local selected={sublevel=room,id="PersistentLevel."..row[1]}
                 assert(not seen[row[1]],"duplicate scanner instance "..selected.id)
                 seen[row[1]]=true
-                assert(looks.describe(selected,controller)==row[3],selected.id)
+                local selected_lines=row[5] or {}
+                assert(looks.describe(selected,controller)==(selected_lines[row[1]] or row[3]),selected.id)
                 local poll_fixed,request_fixed=looks.new(function()return true end)
                 local spoken={}
                 local function sample()
@@ -369,7 +403,7 @@ local ok,err=pcall(function()
                     assert(not seen[alias],"duplicate scanner instance "..alias)
                     seen[alias]=true
                     selected.id="PersistentLevel."..alias
-                    assert(looks.describe(selected,controller)==row[3],selected.id)
+                    assert(looks.describe(selected,controller)==(selected_lines[alias] or row[3]),selected.id)
                     states[row[2][1]]=false;sample()
                     local manual_id
                     request_fixed(selected,controller,function(id)manual_id=id end)

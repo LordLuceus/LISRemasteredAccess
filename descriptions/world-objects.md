@@ -19,6 +19,10 @@ or fact constants.
 For a fixed object, add its full scanner instance name, Look facts and spoken
 text under its streamed room in the catalogue's `fixed` table. If instances share
 facts and text, list their additional full actor names as the fourth row field.
+When one fact is shared by visibly different objects, give the common Look
+caption in the third field. An optional fifth field maps full actor names to
+their individual Home captions. The fallen birds outside the Two Whales in
+Episode 3 use this because the triggered fact alone cannot identify the bird.
 For a changing object, use the catalogue's `register(register, fixed)` function:
 call `register(room, actor, entry)` with observed `facts` and a
 `description(read)` function. Read current facts each time; return no caption
