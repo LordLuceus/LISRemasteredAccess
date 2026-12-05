@@ -5,6 +5,7 @@ from unittest.mock import patch
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'scripts'))
 import package_release as package
+from deploy_probe import REQUIRED_TRACKS
 
 class CutsceneTracks(unittest.TestCase):
     def test_collector_includes_tracks_but_not_overrides(self):
@@ -40,11 +41,23 @@ class CutsceneTracks(unittest.TestCase):
         }
         self.check_windows('episode02', limits)
 
+    def test_episode_three_story_tracks(self):
+        self.check_windows('episode03', {
+            'bik_e3_1a_insertion1.mp4.ad.srt': 37.27,
+            'bik_e3_1a_insertion2_alive.mp4.ad.srt': 10.99,
+            'bik_e3_1a_insertion2_dead.mp4.ad.srt': 11,
+            'bik_e3_8a_pola.mp4.ad.srt': 45.07,
+            'bik_e3_7c_ending.mp4.ad.srt': 190.97,
+            'bik_previously_e3.mp4.ad.srt': 97.17,
+            'bik_teaser_e3.mp4.ad.srt': 9.5,
+        })
+
     def check_windows(self, episode, limits):
         tracks=ROOT/'src/cutscenes/tracks/en'/episode
         self.assertEqual({p.name for p in tracks.glob('*.srt')},set(limits))
         for name,duration in limits.items():
             with self.subTest(name=name):
+                self.assertIn((tracks/name).relative_to(ROOT).as_posix(), REQUIRED_TRACKS)
                 text=(tracks/name).read_text(encoding='utf-8')
                 blocks=text.strip().split('\n\n');previous=0
                 for index,block in enumerate(blocks,1):

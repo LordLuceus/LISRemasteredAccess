@@ -120,6 +120,7 @@ register("E1_6A", "scene_choice_cliff_police",
     {"He's still dangerous.", "Let's call the police."})
 
 require("cutscenes.episode2_choices")(register)
+require("cutscenes.episode3_choices")(register)
 
 function M.key(controller, options)
     if not options then return nil end
@@ -127,7 +128,11 @@ function M.key(controller, options)
     for i, option in ipairs(options) do labels[i] = option.text end
     table.sort(labels)
     local levels = prompts[table.concat(labels, "\31")]
-    if not levels then return nil end
+    local diner_key
+    if not levels then
+        diner_key = require("cutscenes.episode3_diner")(labels)
+        if not diner_key then return nil end
+    end
 
     local ok, key, world_name = pcall(function()
         local player = controller()
@@ -138,7 +143,8 @@ function M.key(controller, options)
         local world = player:GetWorld()
         if world:IsValid() then
             local name=world:GetFName():ToString()
-            return levels[name],name
+            if levels then return levels[name],name end
+            if name == "E3_6B" then return diner_key,name end
         end
     end)
     if ok then return key,world_name end

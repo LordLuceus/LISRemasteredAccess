@@ -90,22 +90,38 @@ assert(not next(frame.stages),'unregistered actor in registered world rejected')
 -- sets. A shared signature must not identify a speaker the HUD cannot identify.
 local dialogue = require("cutscenes.dialogue")
 local english = require("lang.en")
-require("cutscenes.episode2_choices")(function(level, key, ...)
-    for _, answers in ipairs({...}) do
-        local options = {}
-        for i = #answers, 1, -1 do options[#options + 1] = {text=answers[i]} end
-        world_name = level
-        equal(dialogue.key(function() return controller end, options), key, "Episode 2 prompt")
-        assert(type(english[key]) == "string" and english[key] ~= "")
-        world_name = "E3_1A"
-        equal(dialogue.key(function() return controller end, options), nil, "other episode")
-    end
-end)
-for name, timeline in pairs(require("cutscenes.episode2").timelines) do
-    for _, window in ipairs(timeline.windows) do
-        assert(english[window[3]], name .. " has missing narration")
+for _, episode_name in ipairs({"episode2", "episode3"}) do
+    require("cutscenes." .. episode_name .. "_choices")(function(level, key, ...)
+        for _, answers in ipairs({...}) do
+            local options = {}
+            for i = #answers, 1, -1 do options[#options + 1] = {text=answers[i]} end
+            world_name = level
+            equal(dialogue.key(function() return controller end, options), key, episode_name .. " prompt")
+            assert(type(english[key]) == "string" and english[key] ~= "")
+            world_name = "E5_1A"
+            equal(dialogue.key(function() return controller end, options), nil, "other episode")
+        end
+    end)
+    for name, timeline in pairs(require("cutscenes." .. episode_name).timelines) do
+        assert(registry.ids[name], name .. " is missing from the runtime registry")
+        for _, window in ipairs(timeline.windows) do
+            assert(english[window[3]], name .. " has missing narration")
+        end
     end
 end
+world_name = "E3_6B"
+local function diner_page(...)
+    local options = {}
+    for _, label in ipairs({...}) do options[#options + 1] = {text=label} end
+    return dialogue.key(function() return controller end, options)
+end
+equal(diner_page("Weird town.", "Kate Marsh.", "[Next]", "David Madsen."), "scene_e3_choice_diner_cop", "first officer page")
+equal(diner_page("Rachel and Frank.", "[Previous]", "Cop's information.", "[Leave]"), "scene_e3_choice_diner_nathan", "later Nathan page")
+equal(diner_page("Saved Dogs.", "[Next]", "Chloe's debt."), "scene_e3_choice_diner_frank", "Frank rewind topic")
+equal(diner_page("Rachel and Frank.", "Kate Marsh.", "[Leave]"), nil, "shared topics cannot identify a speaker")
+equal(diner_page("Saved Dogs.", "Unrelated", "[Next]"), nil, "unknown topic")
+world_name = "E2_2A"
+equal(diner_page("Saved Dogs.", "[Leave]"), nil, "other diner visit")
 local demo = require("cutscenes.episode2").timelines
 local first_view = demo.E2_2A_Diner_LD_Puzzle02_PredictionSequence.windows
 local replay = demo.E2_2A_Diner_LD_Puzzle02_PredictionSequenceRTC.windows

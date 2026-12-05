@@ -40,6 +40,13 @@ REQUIRED_TRACKS = {
     'src/cutscenes/tracks/en/episode02/bik_e2_7a_eclipsekatedead.mp4.ad.srt',
     'src/cutscenes/tracks/en/episode02/bik_previously_e2.mp4.ad.srt',
     'src/cutscenes/tracks/en/episode02/bik_teaser_e2.mp4.ad.srt',
+    'src/cutscenes/tracks/en/episode03/bik_e3_1a_insertion1.mp4.ad.srt',
+    'src/cutscenes/tracks/en/episode03/bik_e3_1a_insertion2_alive.mp4.ad.srt',
+    'src/cutscenes/tracks/en/episode03/bik_e3_1a_insertion2_dead.mp4.ad.srt',
+    'src/cutscenes/tracks/en/episode03/bik_e3_7c_ending.mp4.ad.srt',
+    'src/cutscenes/tracks/en/episode03/bik_e3_8a_pola.mp4.ad.srt',
+    'src/cutscenes/tracks/en/episode03/bik_previously_e3.mp4.ad.srt',
+    'src/cutscenes/tracks/en/episode03/bik_teaser_e3.mp4.ad.srt',
 }
 
 

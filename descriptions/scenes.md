@@ -64,11 +64,11 @@ prompts, rewind and repeat. Existing choice checks are in
 
 ## Room context
 
-[`descriptions/rooms.lua`](../src/descriptions/rooms.lua) combines the Episode 1
-and Episode 2 setting tables for scanner room identities. Both the room-change
+[`descriptions/rooms.lua`](../src/descriptions/rooms.lua) combines the Episode 1, 2 and 3
+setting tables for scanner room identities. Both the room-change
 block in [`main.lua`](../src/main.lua) and the first Home scanner read use it.
 Room-entry announcements wait for a stable playable-room reading and avoid
-competing with scenes, movies and choices; Episode 2 also waits for quiet
+competing with scenes, movies and choices. Episodes 2 and 3 also wait for quiet
 dialogue. Preserve those boundaries. Room names alone are not setting descriptions.
 
 Inventory the new episode's playable locations and meaningful changed settings.

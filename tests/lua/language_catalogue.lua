@@ -14,7 +14,7 @@ for key, value in pairs(baseline) do
     check("original bytes: " .. key, english[key] == value)
 end
 for key in pairs(english) do
-    check("known key or Episode 2 addition: " .. key, baseline[key] ~= nil or key:match("^scene_e2_"))
+    check("known key or Episode 2/3 addition: " .. key, baseline[key] ~= nil or key:match("^scene_e[23]_"))
 end
 check("frozen original count", old_count == 546)
 

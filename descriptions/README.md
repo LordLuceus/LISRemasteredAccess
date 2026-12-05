@@ -51,6 +51,8 @@ new episode's rooms and the events inside them.
 
 `N`, `NN` and `language` are naming conventions, not literal filenames. Episode 2 has English scene and choice framing, room settings, movie tracks, close-ups and world Looks. See the [scene coverage ledger](episode2-coverage.md) for branch and playback status and the [inventory](episode2-inventory.md) for the measured workload. The individual guides describe the reader registrations. [Language files](languages.md) explains location modules and translations.
 
+Episode 3 work is recorded in its [scene coverage ledger](episode3-coverage.md).
+
 ## Rules shared by every category
 
 Read [Evidence and live-test boundaries](evidence.md) before extracting packages

@@ -1,0 +1,15 @@
+1
+00:00:03,700 --> 00:00:04,450
+A full moon shines through thin clouds.
+
+2
+00:00:12,300 --> 00:00:13,050
+At Blackwell, light from the grounds silhouettes the branches overhead.
+
+3
+00:00:22,300 --> 00:00:23,050
+Lampposts light the paths across the empty campus.
+
+4
+00:00:28,400 --> 00:00:29,150
+Moths circle one of the lamps.

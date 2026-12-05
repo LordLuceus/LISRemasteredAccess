@@ -247,7 +247,7 @@ do
     check(heard:find('backyard',1,true),'returning to a room restores its description')
     local settings=require('descriptions.rooms')
     check(settings.objects==nil,'room settings do not absorb object-specific descriptions')
-    for _,catalogue in ipairs({'descriptions.episode1_rooms','descriptions.episode2_rooms'}) do
+    for _,catalogue in ipairs({'descriptions.episode1_rooms','descriptions.episode2_rooms','descriptions.episode3_rooms'}) do
         local names={}
         for key,text in pairs(require(catalogue)) do
             if type(text)=='string' then names[#names+1]=key end

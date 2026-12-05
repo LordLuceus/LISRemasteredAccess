@@ -18,4 +18,11 @@ return {
     -- measured gaps open, including on a reread.
     ['en/episode02/bik_previously_e2.mp4']={{0,4.76},{6.4,9.64},{11.24,66.23}},
     ['en/episode02/bik_teaser_e2.mp4']={},
+    ['en/episode03/bik_e3_1a_insertion1.mp4']={},
+    ['en/episode03/bik_e3_1a_insertion2_alive.mp4']={},
+    ['en/episode03/bik_e3_1a_insertion2_dead.mp4']={},
+    ['en/episode03/bik_e3_8a_pola.mp4']={},
+    ['en/episode03/bik_e3_7c_ending.mp4']={{131.1,155.65}},
+    ['en/episode03/bik_previously_e3.mp4']={{0,3.4},{8.12,16.65},{19.42,58.85},{64.75,92.25}},
+    ['en/episode03/bik_teaser_e3.mp4']={},
 }

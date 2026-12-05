@@ -314,8 +314,9 @@ Description speech stops when the movie disappears, pauses, or the game loses
 focus. Returning does not play missed descriptions in a rush. This does not add
 pause or skip controls, or promise that the game itself pauses when unfocused.
 Episode 2 adds English tracks for the two storm visions and both eclipse endings.
+Episode 3 has English movie tracks for the recap, campus at night, changing photographs, ending and teaser. In-engine narration follows Max from her dorm to the changed Price house. It covers the swim, the family argument, the RV investigation and the childhood visit, including the major choice outcomes.
 English in-engine narration covers the Episode 1 classroom and selected scenes in both episodes.
-In Episode 2, visual context follows the spoken answers at dialogue choices.
+In Episodes 2 and 3, visual context follows the spoken answers at dialogue choices.
 Entering a playable room gives its layout. The diner prediction plays at the
 speed of the current demonstration, including after rewind. Descriptions include
 the railroad rescue, alternate rooftop outcomes, office accusations and both
@@ -545,8 +546,9 @@ last. F1 gives the controls without adding instructions to each opening readout.
 photos, postcards, posters, documents, computer screens and maps from Episode 1's
 school, campus, dormitories, Chloe's house and cliff. Episode 2 adds the pictures
 in Kate's room, Max's research, Chloe's pocket contents at the diner, and the
-photos and flyers in the junkyard and at Blackwell. The catalogue covers the
-extracted close-up artwork for both episodes. In-game checks are ongoing. A
+photos and flyers in the junkyard and at Blackwell. Episode 3 adds 136 images,
+including the student records, David’s surveillance files and Rachel’s letters
+and photographs from Frank’s RV. In-game checks are ongoing. A
 picture with neither text nor a description says so. Automatic and on-demand
 descriptions work with either input device. D-pad left/right retain the game's
 page controls; outside the viewer, D-pad up still reads the scanner selection.

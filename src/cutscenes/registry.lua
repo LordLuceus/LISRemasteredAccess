@@ -39,5 +39,6 @@ function M.new(episodes,startup)
 end
 local episode1=require('cutscenes.episode1')
 local episode2=require('cutscenes.episode2')
-M.default=M.new({episode1,episode2},episode1.groups.classroom)
+local episode3=require('cutscenes.episode3')
+M.default=M.new({episode1,episode2,episode3},episode1.groups.classroom)
 return M

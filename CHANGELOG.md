@@ -4,6 +4,7 @@ Player-facing changes, newest first.
 
 ## In development — 2026-12-03
 
+- Added English descriptions for Episode 3 movies, scenes, room settings and dialogue choices, including the pool conversation, the diner investigation and the childhood photograph. Added visual descriptions for all 136 Episode 3 close-up images, including Rachel’s photographs and letters.
 - Episode 2 room descriptions now repeat on the first Home scanner read in a room, matching Episode 1. Later reads and object cycling stay brief.
 
 ## In development — 2026-12-02

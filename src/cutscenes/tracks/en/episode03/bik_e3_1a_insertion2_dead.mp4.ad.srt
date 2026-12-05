@@ -1,0 +1,7 @@
+1
+00:00:00,350 --> 00:00:01,100
+Across the dark lawn stands the red brick dormitory.
+
+2
+00:00:04,400 --> 00:00:05,150
+A cluster of candles glows by the entrance.

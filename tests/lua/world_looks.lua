@@ -114,6 +114,21 @@ local ok,err=pcall(function()
         assert(looks.describe(selected,controller):find(variant[4],1,true))
         catalogue_checks=catalogue_checks+3
     end
+    local memorial = {sublevel="E3_1A_Corridor_LD", id="PersistentLevel.LiSInteractionActor_KateDoor_35"}
+    assert(looks.describe(memorial, controller) == nil)
+    states.E2_4C_KateIsDead = true
+    assert(looks.describe(memorial, controller):find("candles", 1, true))
+    states.E2_4C_KateIsDead, states.E2_4C_KateIsAlive = false, true
+    assert(looks.describe(memorial, controller):find("slate", 1, true))
+    local sink = {sublevel="E3_8A_LivingRoom_LD", id="PersistentLevel.LiSInteractionActor_StashSink_7"}
+    local stash = "E3_8A_LivingRoom_StashSink_Interact01_Triggered"
+    assert(looks.describe(sink, controller) == nil)
+    states[stash] = true
+    assert(looks.describe(sink, controller):find("keys", 1, true))
+    states[stash] = false
+    assert(looks.describe(sink, controller) == nil, "rewinding removes the completed action")
+    catalogue_checks = catalogue_checks + 6
+
     local bird={sublevel="E1_5A_ParentsRoom_LD",id="PersistentLevel.LiSInteractionActor_Bird_13"}
     states.E1_5A_ParentsRoom_BirdCrashed=true
     assert(looks.describe(bird,controller)==nil)
