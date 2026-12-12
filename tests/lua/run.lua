@@ -2779,6 +2779,10 @@ do
     if ok then count=count+total else check('world Look descriptions',false,tostring(total))end
 end
 do
+    local ok,total=pcall(dofile,'tests/lua/episode3_world_ownership.lua')
+    if ok then count=count+total else check('Episode 3 world narration ownership',false,tostring(total))end
+end
+do
     local ok,total=pcall(dofile,'tests/lua/scene_registry.lua')
     if ok then count=count+total else check('scene registry content and callbacks',false,tostring(total))end
 end

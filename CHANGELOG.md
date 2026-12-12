@@ -4,6 +4,7 @@ Player-facing changes, newest first.
 
 ## In development — 2026-12-12
 
+- Added Episode 3 descriptions for the diner graffiti, upstairs poster, pool dummy, snow globe and other objects. Home also describes doors, switches and hiding places. Looking at the science lab skeleton now leaves the automatic description to the timed scene.
 - Added Episode 3 descriptions for Chloe's drawers, more dorm slates, the science lab, pool goals, garden birds and objects in Frank's RV. Opening the blue desk drawer triggers its description.
 
 ## In development — 2026-12-05

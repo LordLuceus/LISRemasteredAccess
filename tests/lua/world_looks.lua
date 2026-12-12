@@ -216,7 +216,7 @@ local ok,err=pcall(function()
     states[stash] = true
     assert(looks.describe(sink, controller):find("keys", 1, true))
     states[stash] = false
-    assert(looks.describe(sink, controller) == nil, "rewinding removes the completed action")
+    assert(looks.describe(sink, controller):find("counter", 1, true), "rewinding restores the sink without revealing the action")
     catalogue_checks = catalogue_checks + 6
 
     local bird={sublevel="E1_5A_ParentsRoom_LD",id="PersistentLevel.LiSInteractionActor_Bird_13"}
