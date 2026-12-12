@@ -424,7 +424,9 @@ and lighthouse. Episode 2 covers the dorms, campus, diner, junkyard, railroad
 and school. The dorm slates and junkyard inscriptions reflect what has been
 written or erased. Episode 3 covers the dorms, school, pool, Price house, diner
 and Frank's RV. You can read the locker-room graffiti, the message on Taylor's
-board and the meal Joyce made for Max. The first use of each in-world Look branch adds its description
+board and the meal Joyce made for Max. In Chloe's bedroom, Home or D-pad up
+distinguishes the blue desk drawer from the dresser drawer. Opening the desk
+drawer also triggers its description. The first use of each in-world Look branch adds its description
 once playing dialogue has finished. Loading a save with completed Looks does
 not announce them again; select an object and use Home or D-pad up to reread it.
 Manual readouts and repeat also wait for playing dialogue, even with subtitles off.

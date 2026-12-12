@@ -2,6 +2,10 @@
 
 Player-facing changes, newest first.
 
+## In development — 2026-12-12
+
+- Added Episode 3 descriptions for Chloe's drawers, more dorm slates, the science lab, pool goals, garden birds and objects in Frank's RV. Opening the blue desk drawer triggers its description.
+
 ## In development — 2026-12-05
 
 - Added English descriptions for Episode 3 world objects, including the dorm slates, pool graffiti, breakfast choices and objects inside Frank’s RV. Look plays the description after dialogue. Home or D-pad up reads it again.

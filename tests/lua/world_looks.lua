@@ -114,6 +114,36 @@ local ok,err=pcall(function()
         assert(looks.describe(selected,controller):find(variant[4],1,true))
         catalogue_checks=catalogue_checks+3
     end
+    do
+        local room = "E3_5A_ChloeRoom_LD"
+        local drawer = {sublevel=room, id="PersistentLevel.LiSInteractionActor_Drawer02_10"}
+        local picture = {sublevel=room, id="PersistentLevel.LiSInteractionActor_Drawer01_1"}
+        local line = looks.describe(drawer, controller)
+        assert(line:find("blue desk", 1, true))
+        assert(looks.describe(picture, controller):find("dresser", 1, true))
+        world.GetFName=function()return {ToString=function()return "E3_5A" end} end
+        local silent, lines = false, {}
+        local tick = looks.new(function()return silent end)
+        local function sample(open, closeup)
+            states.E3_5A_ChloeRoom_Drawer02_Interact01_Triggered = open
+            states.E3_5A_ChloeRoom_Drawer01_Interact01_Triggered = closeup
+            tick(controller, true, function(text) lines[#lines+1]=text end)
+        end
+        sample(false, false)
+        sample(true, false)
+        silent = true
+        sample(false, false)
+        sample(false, true)
+        assert(#lines==0, "rewound Open and picture drawer stay silent")
+        silent = false
+        sample(true, true)
+        assert(#lines==0, "wait for Max")
+        silent = true
+        sample(true, true)
+        sample(true, true)
+        assert(#lines==1 and lines[1]==line, "read the blue desk drawer once")
+        catalogue_checks = catalogue_checks + 5
+    end
     local memorial = {sublevel="E3_1A_Corridor_LD", id="PersistentLevel.LiSInteractionActor_KateDoor_35"}
     assert(looks.describe(memorial, controller) == nil)
     states.E2_4C_KateIsDead = true
@@ -127,9 +157,13 @@ local ok,err=pcall(function()
     states.E3_5B_LivingRoom_LD_BreakfastPancakes, states.E3_5B_LivingRoom_LD_BreakfastEggs = false, true
     assert(looks.describe(plate, controller):find("bacon", 1, true))
     local board = {sublevel="E3_1A_Corridor_LD", id="PersistentLevel.LiSInteractionActor_TaylorSlate_21"}
+    local brooke = {sublevel=board.sublevel, id="PersistentLevel.LiSInteractionActor_BrookeSlate_15"}
+    assert(looks.describe(brooke, controller):find("WAIT FOR KATE", 1, true))
     assert(looks.describe(board, controller):find("Praying for a fast recovery", 1, true))
     states.E2_4C_KateIsDead, states.E2_4C_KateIsAlive = true, false
     assert(looks.describe(board, controller):find("My prayers for you", 1, true))
+    assert(looks.describe(brooke, controller):find("AVENGE KATE MARSH", 1, true))
+    catalogue_checks = catalogue_checks + 2
     local mirror = {sublevel="E3_1A_Bathroom_LD", id="PersistentLevel.LiSInteractionActor_Mirror2_2"}
     states.E2_1A_MIN_EraseKateLink = false
     assert(looks.describe(mirror, controller):find("FOR OUR SINS", 1, true))
@@ -152,6 +186,29 @@ local ok,err=pcall(function()
     states.CanLeaveWithChloe = true
     assert(looks.describe(chloe, controller):find("waits for Max beside the lockers", 1, true))
     catalogue_checks = catalogue_checks + 7
+
+    do
+        local cupboard = {sublevel="E3_6B_InsideRV_LD", id="PersistentLevel.LiSInteractionActor_HighCupboardSalon01_7"}
+        local caption = assert(looks.describe(cupboard, controller))
+        local prefix = "E3_6B_InsideRV_HighCupboardSalon01_"
+        world.GetFName=function()return {ToString=function()return "E3_6B" end} end
+        local tick = looks.new(function()return true end)
+        local lines = {}
+        local function sample(choice, ordinary, busy)
+            states[prefix.."Interact01_Triggered"] = choice
+            states[prefix.."Interact02_Triggered"] = ordinary
+            tick(controller, true, function(line) lines[#lines+1]=line end, busy)
+        end
+        sample(false, false, false)
+        sample(true, false, true)
+        sample(true, false, false)
+        assert(#lines==0, "no delayed cupboard caption after the RV choice")
+        assert(looks.describe(cupboard, controller)==caption, "Home still describes the cupboard")
+        sample(false, false, false)
+        sample(false, true, false)
+        assert(#lines==1 and lines[1]==caption, "ordinary Open still describes the cupboard")
+        catalogue_checks = catalogue_checks + 4
+    end
 
     local sink = {sublevel="E3_8A_LivingRoom_LD", id="PersistentLevel.LiSInteractionActor_StashSink_7"}
     local stash = "E3_8A_LivingRoom_StashSink_Interact01_Triggered"

@@ -20,7 +20,7 @@ The scanner has settings for 22 locations. The picture viewer uses exact texture
 
 ## World objects
 
-The 155 world targets have 190 enabled Look branches across 21 playable maps. This uses the same native action filter as the [Episode 2 inventory](episode2-inventory.md). A target can offer a close-up or a timed camera on another branch. Existing registrations for those branches and for actions such as hiding William's keys are additional to these totals. The unused Nightmare art classroom and hallway contain another ten targets, all outside playable progression.
+The 155 targets in the original non-camera inventory have 190 enabled Look branches across 21 playable maps. This uses the same native action filter as the [Episode 2 inventory](episode2-inventory.md). A target can offer a close-up or a timed camera on another branch. Existing registrations for those branches and for actions such as hiding William's keys are additional to these totals. The unused Nightmare art classroom and hallway contain another ten targets, all outside playable progression.
 
 | Streamed map | World targets | Look branches |
 | --- | ---: | ---: |
@@ -47,6 +47,14 @@ The 155 world targets have 190 enabled Look branches across 21 playable maps. Th
 | `E3_8A_LivingRoom_LD` | 4 | 4 |
 
 The catalogue matches the streamed map, actor instance and triggered fact. Object bindings, prop artwork and the native story conditions distinguish similar targets, including the four fallen birds, the two diner inscriptions and the dorm slates after each rooftop outcome. An isolated pool run selected the ten available graffiti targets, both mirrors and the vending machine. A diner run selected Frank's beer, the inscription on the surviving-Kate route, the school poster and the TV. A dorm run showed Taylor at the sinks, the lipstick smear, Max’s and Taylor’s slates, Dana’s sticker and Lisa in her pot. All three runs returned to the native menu and verified the real profile hashes. Other branches were checked against shipped data and the available art and footage. Live coverage is sampled.
+
+### Additional camera and Open branches
+
+The table excludes generic camera actions. A separate comparison with the shipped actions found 47 non-picture Look triggers missing from the reader outside the unused Nightmare maps. The catalogue now includes 38 of those triggers, including the first Looks at objects previously covered only on a later Look. The dorm boards use the corresponding artwork for each rooftop outcome.
+
+Open also triggers descriptions for the blue desk drawer in Chloe's bedroom, Victoria's wooden drawer and four overhead cupboards in the RV. The living-area cupboard keeps its Home caption, but only ordinary Open triggers it automatically. The choice branch has its own narration. Chloe's dresser drawer has a scanner caption only because opening it displays a picture. The desk caption describes the visible exterior. The reviewed footage shows the Open prompt but does not establish the drawer contents. These registrations use actor identities and the shared dialogue and rewind checks. Automatic playback still needs an in-game check.
+
+Nine Look triggers remain outside the catalogue pending visual review: the office whisky bottle, pool dummy, David's gun, upstairs poster, diner graffiti, RV baggies, childhood DVD and both snow globe Looks. This comparison excludes picture actions and does not count every other interaction as a Look.
 
 ## Evidence and limits
 

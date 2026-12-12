@@ -2,6 +2,8 @@ local M = {}
 
 M.fixed = {
     E3_1A_Corridor_LD = {
+        {"LiSInteractionActor_VictoriaSlate_13", {"E3_1A_Corridor_VictoriaSlate_Look01_Triggered"},
+            "Victoria's blue-framed slate reads \"Wherever you go, there I am.\""},
         {"LiSInteractionActor_DeathShrine_27", {"E3_1A_Corridor_DeathShrine_Look01_Triggered"},
             "At the foot of Kate's door, candles and flowers surround a framed photograph of her smiling."},
         {"LiSInteractionActor_MPA01_2", {"E3_1A_Corridor_MPA01_Look01_Triggered"},
@@ -12,6 +14,8 @@ M.fixed = {
             "A missing-person flyer shows Rachel Amber in black and white. Her name and age, 19, appear below her portrait."},
     },
     E3_1A_MaxRoom_LD = {
+        {"LiSInteractionActor_Windows_2", {"E3_1A_MaxRoom_Window_Look01_Triggered"},
+            "The tall panes of Max's dorm window look out into the night."},
         {"LiSInteractionActor_HIFI_3", {"E3_1A_MaxRoom_HIFI_Look01_Triggered"},
             "A speaker grille and a row of small controls fill the front of Max's stereo."},
         {"LiSInteractionActor_MaxLaptop_1", {"E3_1A_MaxRoom_MaxLaptop_Look01_Triggered"},
@@ -24,6 +28,12 @@ M.fixed = {
             "Snapshots cover the wall alongside Max's bed. A string of round paper lanterns hangs above them."},
     },
     E3_1B_CampusB_LD = {
+        {"LiSInteractionActor_GirlStuff_12", {"E3_1B_CampusB_GirlStuff_Look01_Triggered"},
+            "A purple and gold scarf lies crumpled beside a wheel in Samuel's shed."},
+        {"LiSInteractionActor_BrokenLamp_3", {"E3_1B_CampusB_BrokenLamp_Look01_Triggered"},
+            "One lamppost stands dark against the glow of the other lamps in the mist."},
+        {"LiSInteractionActor_Totem_1", {"E3_1B_CampusB_Totem_Look01_Triggered"},
+            "Faces are carved one above the other in the dark wooden pole. A pair of large outlined eyes looks out from the top."},
         {"LiSInteractionActor_Cardboard_1", {"E3_1B_CampusB_Cardboard_Look01_Triggered"},
             "A cardboard box sits among the supplies in Samuel's shed."},
         {"LiSInteractionActor_Drawers_8", {"E3_1B_CampusB_Drawers_Look01_Triggered"},
@@ -38,6 +48,12 @@ M.fixed = {
             "Small candles spell KATE on the pavement. Her portrait, sunflowers and messages are propped against the building."},
     },
     E3_2A_SciClass_LD = {
+        {"LiSInteractionActor_SodiumChlorate_1", {"E3_2A_SciClass_SodiumChlorate_Look01_Triggered"},
+            "The weed killer sits high on top of the cabinet beside the skeleton."},
+        {"LiSInteractionActor_Desk2_3", {"E3_2A_SciClass_Desk2_Look01_Triggered"},
+            "White lettering on the desk reads \"MAX TAKES SHITTY SELFIES,\" with \"SHITTY\" boxed in. A strip of tape reads \"I had sex w/ ur mom.\""},
+        {"LiSInteractionActor_Blackboard_1", {"E3_2A_SciClass_Blackboard_Look01_Triggered"},
+            "A white chalk diagram shows the large intestine wrapped around the coils of the small intestine."},
         {"LiSInteractionActor_Closet01_2", {"E3_2A_SciClass_Closet01_Look01_Triggered"},
             "A bank of upper cupboards hangs above the lab counter."},
         {"LiSInteractionActor_Closet02_3", {"E3_2A_SciClass_Closet02_Look01_Triggered"},
@@ -52,6 +68,8 @@ M.fixed = {
             "A life-size model skeleton hangs from a stand in the science classroom."},
     },
     E3_2A_PrinOffice_LD = {
+        {"LiSInteractionActor_BronzeHawk_6", {"E3_2A_PrinOffice_BronzeHawk_Look01_Triggered"},
+            "A bronze bird of prey perches on the desk in front of a framed photograph."},
         {"LiSInteractionActor_CupBoard02_10", {"E3_2A_PrinOffice_Cupboard02_Look02_Triggered"},
             "Worn brown hardbacks stand together on the shelf."},
         {"LiSInteractionActor_Cupboard_1", {"E3_2A_PrinOffice_Cupboard_Look01_Triggered"},
@@ -70,7 +88,7 @@ M.fixed = {
             "Blurred gray shapes fill the picture inside its frame."},
         {"LiSInteractionActor_HoldenCaulfieldHat_2", {"E3_2A_PrinOffice_HoldenCaulfieldHat_Look01_Triggered"},
             "The red hunting cap has thick, tan fur lining its earflaps."},
-        {"LiSInteractionActor_KeysBoard_0", {"E3_2A_PrinOffice_KeysBoard_Look02_Triggered"},
+        {"LiSInteractionActor_KeysBoard_0", {"E3_2A_PrinOffice_KeysBoard_Look01_Triggered", "E3_2A_PrinOffice_KeysBoard_Look02_Triggered"},
             "Rows of numbered hooks hold keys with colored tags. Some hooks are empty."},
         {"LiSInteractionActor_MaxFischerHat_3", {"E3_2A_PrinOffice_MaxFischerHat_Look01_Triggered"},
             "A bright red beret has a flat, round crown."},
@@ -78,6 +96,10 @@ M.fixed = {
             "A lamp shines onto the principal's desk. The tall leather chair stands between it and the bookcases."},
     },
     E3_3A_SwimPool_LD = {
+        {"LiSInteractionActor_Trophies_3", {"E3_3A_SwimPool_Trophies_Look01_Triggered"},
+            "Spotlights shine on three cups in front of an American flag. Shield-shaped plaques line the shelf below."},
+        {"LiSInteractionActor_ObjectivesBoard_16", {"E3_3A_SwimPool_ObjectivesBoard_Look01_Triggered"},
+            "The whiteboard reads \"Otter Goal Fall 2013: 1. Win. 2. Win. 3. Win.\" Three yellow notes are stuck to the right."},
         {"LiSInteractionActor_Flippers_12", {"E3_3A_SwimPool_Flippers_Look01_Triggered"},
             "Long swim fins are stowed together in a wheeled cart."},
         {"LiSInteractionActor_Floats_36", {"E3_3A_SwimPool_Floats_Look01_Triggered"},
@@ -152,6 +174,10 @@ M.fixed = {
             "The toothbrush stands beside the sink, below the mirrored cabinet."},
     },
     E3_5A_ChloeRoom_LD = {
+        {"LiSInteractionActor_Drawer01_1", {},
+            "This drawer belongs to the pale dresser beneath the round mirror."},
+        {"LiSInteractionActor_Drawer02_10", {"E3_5A_ChloeRoom_Drawer02_Interact01_Triggered"},
+            "The top drawer sits on the left under Chloe's blue desk. Yellow stickers line the shelves above it."},
         {"LiSInteractionActor_Bills_1", {"E3_5A_ChloeRoom_Bills_Look01_Triggered"},
             "Banknotes stick out of a brown envelope labeled \"Handicapped Fund.\""},
         {"LiSInteractionActor_CHChloe_2", {"E3_5A_ChloeRoom_CHChloe_Look01_Triggered", "E3_5A_ChloeRoom_CHChloe_Look02_Triggered"},
@@ -170,6 +196,12 @@ M.fixed = {
             "Rachel's red plaid shirt hangs among the clothes in Chloe's closet."},
     },
     E3_5B_Garden_LD = {
+        {"LiSInteractionActor_DeadBird02_11", {"E3_5B_Garden_DeadBird02_Look01_Triggered"},
+            "A small bird lies motionless in the grass, its wings spread."},
+        {"LiSInteractionActor_DeadBird01_5", {"E3_5B_Garden_DeadBird01_Look01_Triggered"},
+            "A small bird lies motionless in the grass, its wings spread."},
+        {"LiSInteractionActor_DeadBirds_9", {"E3_5B_Garden_DeadBirds_Look01_Triggered"},
+            "Three dead birds lie in a line on the lawn. Pale wings stick out of the grass."},
         {"LiSInteractionActor_Swing_10", {"E3_5B_Garden_Swing_Look01_Triggered"},
             "Two ropes suspend a single seat beneath the red swing frame."},
     },
@@ -201,6 +233,8 @@ M.fixed = {
             "A big rig stands across the road from the Two Whales."},
     },
     E3_6B_Diner_LD = {
+        {"LiSInteractionActor_Counterfood_11", {"E3_6B_Diner_Counterfood_Look01_Triggered"},
+            "A curved glass display case lets customers see the food at the counter."},
         {"LiSInteractionActor_BeansPlate_8", {"E3_6B_Diner_BeansPlate_Look01_Triggered"},
             "Frank's plate of beans sits on the table between him and Max."},
         {"LiSInteractionActor_BeerPint_3", {"E3_6B_Diner_BeerPint_Look01_Triggered"},
@@ -227,6 +261,25 @@ M.fixed = {
             "Rows of song titles fill the red jukebox."},
     },
     E3_6B_InsideRV_LD = {
+        {"LiSInteractionActor_DrugRelatedItem_10", {"E3_6B_InsideRV_DrugRelatedItem_Look01_Triggered"},
+            "A small blowtorch lies on the striped bedspread beside the nightstand."},
+        {"LiSInteractionActor_Object9_17", {"E3_6B_InsideRV_Object9_Look01_Triggered"},
+            "Green capsules have spilled from a prescription bottle beside the alarm clock."},
+        -- Interact01 leads to the choice. Only ordinary Open should queue this caption.
+        {"LiSInteractionActor_HighCupboardSalon01_7", {"E3_6B_InsideRV_HighCupboardSalon01_Interact02_Triggered"},
+            "A row of wooden cupboards runs above the living area."},
+        {"LiSInteractionActor_HighCupboardRoom02_5", {"E3_6B_InsideRV_HighCupboardRoom02_Interact01_Triggered"},
+            "This is one of the overhead cupboards in the sleeping area."},
+        {"LiSInteractionActor_HighCupboardRoom01_4", {"E3_6B_InsideRV_HighCupboardRoom01_Interact01_Triggered"},
+            "A wooden cupboard hangs above the bed at the back of the RV."},
+        {"LiSInteractionActor_HighCupboardKitchen01_9", {"E3_6B_InsideRV_HighCupboardKitchen01_Interact01_Triggered"},
+            "A wooden cupboard hangs over the narrow kitchen counter."},
+        {"LiSInteractionActor_Numbers_0", {"E3_6B_InsideRV_Numbers_Look01_Triggered"},
+            "Handwritten tally marks run down the wall beside the names Martha, Mick, Katie, Bruce, Johnny and Tank."},
+        {"LiSInteractionActor_Sink_3", {"E3_6B_InsideRV_Sink_Look01_Triggered"},
+            "A metal drainboard extends from the sink beneath an open pizza box."},
+        {"LiSInteractionActor_DirtyPlate_7", {"E3_6B_InsideRV_DirtyPlate_Look01_Triggered"},
+            "Dirty dishes and empty cans crowd the sink below the blinds."},
         {"LiSInteractionActor_BaseballBat_2", {"E3_6B_InsideRV_BaseballBat_Look01_Triggered"},
             "Dark blue tape wraps the grip of the pale wooden baseball bat."},
         {"LiSInteractionActor_BeerEmptyBottle_4", {"E3_6B_InsideRV_BeerEmptyBottle_Look01_Triggered"},
@@ -237,7 +290,7 @@ M.fixed = {
             "Chloe stands in the narrow aisle between the cupboards and the bed."},
         {"LiSInteractionActor_DogFood_21", {"E3_6B_InsideRV_DogFood_Look01_Triggered", "E3_6B_InsideRV_DogFood_Look02_Triggered"},
             "A bulky white and green sack holds Pompidou's food."},
-        {"LiSInteractionActor_DogPlate_22", {"E3_6B_InsideRV_DogPlate_Look02_Triggered"},
+        {"LiSInteractionActor_DogPlate_22", {"E3_6B_InsideRV_DogPlate_Look01_Triggered", "E3_6B_InsideRV_DogPlate_Look02_Triggered"},
             "A low, round dog bowl bears the name \"Pompidou.\""},
         {"LiSInteractionActor_Hifi01_1", {"E3_6B_InsideRV_Hifi_Look01_Triggered"},
             "Dark components and a speaker grille sit together in Frank's stereo setup."},
@@ -247,15 +300,17 @@ M.fixed = {
             "Several candy bars are still in their wrappers."},
         {"LiSInteractionActor_Object4_9", {"E3_6B_InsideRV_Object4_Look01_Triggered"},
             "A frequency display and small controls fill the face of the dark police radio scanner."},
-        {"LiSInteractionActor_PhotoDog_16", {"E3_6B_InsideRV_PhotoDog_Look02_Triggered"},
+        {"LiSInteractionActor_PhotoDog_16", {"E3_6B_InsideRV_PhotoDog_Look01_Triggered", "E3_6B_InsideRV_PhotoDog_Look02_Triggered"},
             "In the framed snapshot Frank wears his cap. Pompidou presses in beside his face, tongue hanging out."},
         {"LiSInteractionActor_SteeringWheel_5", {"E3_6B_InsideRV_SteeringWheel_Look01_Triggered"},
             "The driver's seat faces the blinds over the windshield. The narrow living space extends behind it."},
     },
     E3_8A_LivingRoom_LD = {
+        {"LiSInteractionActor_WilliamHouseKeys_4", {"E3_8A_LivingRoom_WilliamHouseKeys_Look01_Triggered"},
+            "Loose drawings and pens cover the dining table. A thick blue marker lies across one of the sketches."},
         {"LiSInteractionActor_GraffitiRevealed_1", {"E3_8A_LivingRoom_GraffitiRevealed_Look02_Triggered"},
             "A butterfly with spread wings is drawn in black outline."},
-        {"LiSInteractionActor_Phone_2", {"E3_8A_LivingRoom_Phone_Look02_Triggered"},
+        {"LiSInteractionActor_Phone_2", {"E3_8A_LivingRoom_Phone_Look01_Triggered", "E3_8A_LivingRoom_Phone_Look02_Triggered"},
             "The handset rests on the home phone's cradle, within reach of the kitchen."},
         {"LiSInteractionActor_WilliamKitchen_2", {"E3_8A_LivingRoom_WilliamKitchen_Look01_Triggered"},
             "William wears an open checked shirt over a white T-shirt. He is making breakfast in the kitchen."},
@@ -265,6 +320,8 @@ M.fixed = {
             "William's instant camera has a slot at the front for the developing photograph."},
     },
     E3_2A_Corridor_LD = {
+        {"LiSInteractionActor_TrophyCabinet_1", {"E3_2A_Corridor_TrophyCabinet_Look01_Triggered"},
+            "Trophy cups and medals fill the glass case along the school hallway."},
         {"LiSInteractionActor_KateLocker_1", {"E3_2A_Corridor_KateLocker_Look01_Triggered", "E3_2A_Corridor_KateLocker_Look02_Triggered"},
             "Kate's narrow metal locker is one of a row of matching doors along the hallway."},
         {"LiSInteractionActor_LadiesRoomDoor_5", {"E3_2A_Corridor_LadiesRoomDoor_Look01_Triggered", "E3_2A_Corridor_LadiesRoomDoor_Look02_Triggered"},
@@ -305,6 +362,8 @@ M.fixed = {
             "An open cardboard box holds two white skulls, an orange mask and a fluffy white garland."},
     },
     E3_1A_VicRoom_LD = {
+        {"LiSInteractionActor_Drawer2_4", {"E3_1A_VicRoom_Drawer2_Interact01_Triggered"},
+            "A round white knob stands out against the wood of Victoria's dresser drawer."},
         {"LiSInteractionActor_ClubSticker02_1", {"E3_1A_VicRoom_ClubSticker02_Look01_Triggered"},
             "A figure falls headfirst into a spiral under the words \"Enter the Vortex Club.\""},
         {"LiSInteractionActor_Cookies_37", {"E3_1A_VicRoom_Cookies_Look01_Triggered"},
@@ -319,6 +378,8 @@ M.fixed = {
             "Red and black high heels stand together in Victoria's room."},
     },
     E3_2A_ArtClass_LD = {
+        {"LiSInteractionActor_PackOfCigarettes_8", {"E3_2A_ArtClass_PackOfCigarettes_Look01_Triggered"},
+            "A small white cigarette pack lies flat on the dark tabletop."},
         {"LiSInteractionActor_ArcadiaPicture02_7", {"E3_2A_ArtClass_ArcadiaPicture02_Look01_Triggered"},
             "A lighthouse rises above trees on a dark cliff in the photograph."},
         {"LiSInteractionActor_GroupPhoto_1", {"E3_2A_ArtClass_GroupPhoto_Look01_Triggered"},
@@ -327,13 +388,17 @@ M.fixed = {
             "The Everyday Heroes photo contest poster shows a figure standing hands on hips above a city skyline."},
     },
     E3_5A_Corridor_LD = {
+        {"LiSInteractionActor_Window_14", {"E3_5A_Corridor_Window_Look01_Triggered"},
+            "Daylight comes through the upstairs hall window, overlooking the neighboring houses."},
         {"LiSInteractionActor_ParentsRoomDoor_3", {"E3_5A_Corridor_ParentsRoomDoor_Look01_Triggered"},
             "A closed wooden door on the upstairs landing leads to Joyce and David's room."},
     },
     E3_5B_Garage_LD = {
+        {"LiSInteractionActor_Car_4", {"E3_5B_Garage_Car_Look01_Triggered"},
+            "A dark roof curves down to the pale trunk of the car parked in the garage."},
         {"LiSInteractionActor_Laptop_4", {"E3_5B_Garage_Laptop_Look01_Triggered", "E3_5B_Garage_Laptop_Look02_Triggered", "E3_5B_Garage_Laptop_Look03_Triggered"},
             "David's open laptop sits on the workbench with cabinets and drawers around it."},
-        {"LiSInteractionActor_WeaponClosetLocker_1", {"E3_5B_Garage_WeaponClosetLock_Look02_Triggered"},
+        {"LiSInteractionActor_WeaponClosetLocker_1", {"E3_5B_Garage_WeaponClosetLock_Look01_Triggered", "E3_5B_Garage_WeaponClosetLock_Look02_Triggered"},
             "Four numbered wheels sit in the brass body of the padlock on the gun cabinet."},
     },
     E3_5B_LivingRoom_LD = {
@@ -358,6 +423,27 @@ M.fixed = {
 
 function M.register(register)
     local room = "E3_1A_Corridor_LD"
+    local function slate(actor, fact, alive, dead)
+        register(room, actor, {
+            facts = {fact},
+            description = function(read)
+                if read("E2_4C_KateIsAlive") == true then return alive end
+                if read("E2_4C_KateIsDead") == true then return dead end
+            end,
+        })
+    end
+    slate("LiSInteractionActor_BrookeSlate_15", "E3_1A_Corridor_BrookeSlate_Look01_Triggered",
+        [[Brooke's board reads "WE'LL WAIT FOR KATE!" with Kate's name in orange.]],
+        [[Brooke's board reads "AVENGE KATE MARSH" with "AVENGE" in orange.]])
+    slate("LiSInteractionActor_DanaSlate_17", "E3_1A_Corridor_DanaSlate_Look01_Triggered",
+        [[In pink on Dana's board, "WAITING FOR YOU KATE". A wavy line surrounds Kate's name.]],
+        [[In pink on Dana's board, "I MISS YOUR LIGHT KATE" above a cross.]])
+    slate("LiSInteractionActor_JulietSlate_23", "E3_1A_Corridor_JulietSlate_Look01_Triggered",
+        [[Under Juliet's name and a smiley face, "Waiting for you Kate.." Below in black, "NO MONEY NO HONEY BUT STILL FUNNY"]],
+        [[Under Juliet's name and a smiley face, "Never Forget Kate!" Below in black, "Y U NO PICK UP MY CALLS?"]])
+    slate("LiSInteractionActor_StellaSlate_19", "E3_1A_Corridor_StellaSlate_Look01_Triggered",
+        [[Stella has circled the words "Kate, I just want you to know you're in our thoughts".]],
+        [[Under Stella's name, "MISS YOU KATE" above a crying face.]])
     register(room, "LiSInteractionActor_KateDoor_35", {
         facts = {"E3_1A_Corridor_KateDoor_Look01_Triggered", "E3_1A_Corridor_KateDoor_Look02_Triggered"},
         description = function(read)
@@ -378,7 +464,7 @@ function M.register(register)
         end,
     })
     register("E3_1A_Corridor_LD", "LiSInteractionActor_MaxSlate_11", {
-        facts = {"E3_1A_Corridor_MaxSlate_Look02_Triggered"},
+        facts = {"E3_1A_Corridor_MaxSlate_Look01_Triggered", "E3_1A_Corridor_MaxSlate_Look02_Triggered"},
         description = function(read)
             if read("E2_4C_KateIsAlive") == true then
                 return "Max's green board reads \"Tyger! tyger! burning bright, in the forest of the night; What immortal hand or eye, could frame thy fearful symmetry?\" Beneath it, \"Blake, for Kate Marsh\" and a heart."
@@ -389,7 +475,7 @@ function M.register(register)
         end,
     })
     register("E3_1A_Corridor_LD", "LiSInteractionActor_TaylorSlate_21", {
-        facts = {"E3_1A_Corridor_TaylorSlate_Look02_Triggered"},
+        facts = {"E3_1A_Corridor_TaylorSlate_Look01_Triggered", "E3_1A_Corridor_TaylorSlate_Look02_Triggered"},
         description = function(read)
             if read("E2_4C_KateIsAlive") == true then
                 return "In pink on Taylor's slate, \"Praying for a fast recovery Kate\" above a heart."
@@ -400,7 +486,7 @@ function M.register(register)
         end,
     })
     register("E3_1A_MaxRoom_LD", "LiSInteractionActor_Plant_1", {
-        facts = {"E3_1A_MaxRoom_plant_Look02_Triggered", "E3_1A_MaxRoom_plant_Look03_Triggered", "E3_1A_MaxRoom_plant_Look04_Triggered", "E3_1A_MaxRoom_plant_Look05_Triggered", "E3_1A_MaxRoom_plant_Look06_Triggered"},
+        facts = {"E3_1A_MaxRoom_plant_Look01_Triggered", "E3_1A_MaxRoom_plant_Look02_Triggered", "E3_1A_MaxRoom_plant_Look03_Triggered", "E3_1A_MaxRoom_plant_Look04_Triggered", "E3_1A_MaxRoom_plant_Look05_Triggered", "E3_1A_MaxRoom_plant_Look06_Triggered"},
         description = function(read)
             if read("LISA_PlantIsDead") == true then
                 return "The plant droops over the rim of the pot marked \"Lisa.\""
@@ -476,8 +562,6 @@ function M.register(register)
             "Max drops the keys into the water in the kitchen sink."},
         {"LiSInteractionActor_StashOutsideDoor_10", "E3_8A_LivingRoom_StashOutsideDoor_Interact01_Triggered",
             "Max throws the keys out through the patio door."},
-        {"LiSInteractionActor_PhonePlug_1", "E3_8A_LivingRoom_PhonePlug_Interact01_Triggered",
-            "Max pulls the phone cord from the wall."},
     }) do
         local actor, fact, line = table.unpack(action)
         register(kitchen, actor, {
@@ -487,6 +571,15 @@ function M.register(register)
             end,
         })
     end
+    local unplug = "E3_8A_LivingRoom_PhonePlug_Interact01_Triggered"
+    register(kitchen, "LiSInteractionActor_PhonePlug_1", {
+        facts = {"E3_8A_LivingRoom_PhonePlug_Look01_Triggered", unplug},
+        description = function(read)
+            local pulled = read(unplug)
+            if pulled == true then return "Max pulls the phone cord from the wall." end
+            if pulled == false then return "The phone cord runs to a socket in the wall." end
+        end,
+    })
     register("E3_3A_SwimPool_LD", "LiSInteractionActor_GuestList_1", {
         facts = {"E3_3A_SwimPool_GuestList_Look01_Triggered", "E3_3A_SwimPool_GuestList_Interact01_Triggered", "E3_3A_SwimPool_GuestList_Interact02_Triggered"},
         description = function(read)
