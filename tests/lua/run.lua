@@ -600,6 +600,20 @@ do
     check("cancel while walking",aw.cancel()==true);aw.tick()
     check("cancel announced",spoken[#spoken]=="walk_stopped" and not aw.walking())
     check("cancel when idle does nothing",aw.cancel()==false)
+    local off=require("nav.offmesh")
+    local original,done=off.walk
+    off.walk=function(_,_,points,finish,accept,guard)
+        check("jump extends through native tolerance",not accept(points[1]) and guard({X=0,Y=0,Z=16})
+            and not guard({X=0,Y=0,Z=300}))
+        done=finish
+    end
+    local jump={name="Down",kind="goal",jump_trigger=true,stand={X=50,Y=0,Z=16}}
+    jump.pos=jump.stand
+    aw.start(c,jump);fake_follow.stop("arrived_test_region");aw.tick()
+    check("jump waits for the volume",aw.walking() and done~=nil)
+    if done then done("cinematic_movement_track") end
+    check("jump handover completes walk",not aw.walking() and spoken[#spoken]=="walk_arrived:Down")
+    off.walk=original
     -- Cutscene takes over mid-walk.
     aw.start(c,mail);fake_follow.stop("cinematic_movement_track");aw.tick()
     check("hand-over announced",spoken[#spoken]=="walk_interrupted")
@@ -1156,6 +1170,83 @@ do
     check("exit stand point is the volume's floor, not the pivot",got[1] and got[1].stand.Z==0 and got[1].pos.X==-590)
     comp.bActive=false
     check("inactive exit not listed",#src.collect(c)==0)
+    local old_name=_G.FName
+    _G.FName=function(s)return s end
+    comp.bActive=true
+    vol.GetFullName=function()return "DNEVolume /Game/Maps/Episode04/Sequence06/E4_6A_DarkRoom_LD.E4_6A_DarkRoom_LD:PersistentLevel.DNEVolume_0" end
+    param.ParamValue.ToString=function()return "$GT_HUD_Int_GoToTheJunkyard" end
+    local pivot={X=-55,Y=-520,Z=77}
+    vol.K2_GetActorLocation=function()return pivot end
+    local max={X=0,Y=-590,Z=390}
+    c.Pawn={K2_GetActorLocation=function()return max end}
+    c.GetWorld=function()return {GetFName=function()return {ToString=function()return "E4_6A" end} end} end
+    local opened=false
+    c.IsFactActive=function(_,s)return s=="E4_6A_DarkRoom_CupboardOpened" and opened end
+    src.ROOM_FILTER=false
+    check("farm never offers underground exit with F4 off",#src.collect(c)==0 and #src.exits(c)==0)
+    opened=true
+    check("open cupboard cannot leak an exit upstairs",#src.exits(c)==0)
+    opened=nil
+    max.Z=90
+    check("unknown cupboard state cannot enable exit",#src.exits(c)==0)
+    opened=false
+    check("closed cupboard blocks scanner and prompt",#src.collect(c)==0 and #src.exits(c)==0)
+    opened=true
+    local exit=src.collect(c)[1]
+    check("cupboard unlocks local brush",exit and math.abs(exit.stand.Z+8)<1 and #src.exits(c)==1)
+    check("level widget owns Junkyard prompt",require("hud.tooltip").exit_at(src.exits(c),{X=0,Y=-590,Z=0})==nil)
+    pivot.X=504700
+    check("parked exit hidden",#src.exits(c)==0)
+    pivot.X=-55
+    opened=false
+    check("rewind removes exit",#src.exits(c)==0)
+    _G.FName=old_name
+    local function item(name,x,y,z)
+        return {id="LiSInteractionActor_"..name,kind="interaction",sublevel="E4_6A_OldFarm_LD",pos={X=x,Y=y,Z=z}}
+    end
+    local outside=item("TireTracks_5",-987,-108,293)
+    local inside=item("TireTracks2_7",-816,-112,293)
+    local door=item("BarnEntrance_0",3,-518,406)
+    door.stand={X=-36,Y=-423,Z=302}
+    local lower=item("PicklockReinforcedDoor_5",-93,-498,127)
+    lower.is_door=true
+    local items={outside,inside,door,lower}
+    check("F4 still includes both sides",#src.by_room(c,items,{X=-940,Y=-100,Z=390})==4)
+    src.ROOM_FILTER=true
+    local a=src.by_room(c,items,{X=-860,Y=-100,Z=390})
+    check("barn side keeps inside tracks and entrance",#a==2 and a[1]==inside and a[2]==door and door.stand.Y>-512)
+    local b=src.by_room(c,items,{X=-940,Y=-100,Z=390})
+    check("yard keeps outside tracks and approaches entrance from yard",#b==2 and b[1]==outside and b[2]==door and door.stand.Y< -512)
+    local chloe=item("CHChloe_7",-430,210,393)
+    chloe.stand={X=-1026,Y=17,Z=297}
+    local hatch=item("Hatch02_32",351,120,8)
+    hatch.stand={X=-51,Y=747,Z=298}
+    local back=src.by_room(c,{door,chloe,hatch},{X=-36,Y=-423,Z=390})
+    check("returning inside restores approach and keeps hatch by its dummy",#back==3 and door.stand.Y>-512)
+    check("Chloe inside no longer targets her outside dummy",chloe.stand==nil)
+    local barn=require("scanner.barn")
+    check("front wall splits the approaches",barn.area({X=-41,Y=-593,Z=390})=="barn_outside"
+        and barn.area({X=-36,Y=-423,Z=390})=="barn_inside")
+    check("underground stays on normal room filter",barn.area({X=-36,Y=-423,Z=90})==nil)
+    check("closed hatch has no stairs",barn.descent("barn_inside",src.text,function()return false end)==nil)
+    local stairs=barn.descent("barn_inside",src.text,function(f)return f=="E4_6A_OldFarm_TrapOpened" end)
+    check("open hatch leads to keypad",stairs and stairs.stand.X==-71 and stairs.stand.Y==-438)
+    local climb=item("2ndFloor_1",-60,230,764)
+    climb.stand={X=-56,Y=257,Z=772}
+    local motor=item("OldMotor_4",-22,220,776)
+    motor.stand={X=-1,Y=157,Z=541}
+    local rope=item("Hook02_4",-140,281,889)
+    rope.stand={X=-141,Y=332,Z=772}
+    local lock=item("TrapLock_1",-126,556,479)
+    local targets={climb,motor,rope,lock,door,hatch}
+    local platform=src.by_room(c,targets,{X=41,Y=60,Z=618})
+    check("platform keeps motor, climb and way down",#platform==3 and platform[1]==climb
+        and platform[2]==motor and platform[3].stand.X==-140)
+    local loft=src.by_room(c,targets,{X=-75,Y=290,Z=848})
+    check("loft keeps rope and way down",#loft==2 and loft[1]==rope and loft[2].stand.Y==228)
+    local ground=src.by_room(c,targets,{X=-246,Y=151,Z=377})
+    check("landing keeps hanging padlock and routes around motor",#ground==3 and ground[1]==lock
+        and hatch.way_via[1].X==-355 and hatch.way_via[2].Z==304 and hatch.way_via[2].Y==747)
     _G.FindAllOf=nil;_G.StaticFindObject=nil;_G.EObjectFlags=nil;package.loaded["scanner.sources"]=nil
 end
 -- Object viewer: the page's text version (captured: the mail), or a plain
@@ -1489,6 +1580,7 @@ do
     check("margin keeps it while at the edge",T.exit_at(list,{X=240,Y=0,Z=5},50)~=nil)
     check("exit prompt spoken with the key",T.speakable(T.exit_at(list,{X=0,Y=0,Z=5}).prompt,key)=="Go To The Parking Lot, Space")
     -- Activity prompts: the words plus the key, never a bare key.
+    check("level prompt reads its key once",T.prompt_text("Space Go To The Junkyard","Space")=="Go To The Junkyard, Space")
     check("stop prompt with key",T.prompt_text("Stop Playing","Space")=="Stop Playing, Space")
     check("stop prompt on a controller",T.prompt_text("  Stop  Flying ","B")=="Stop Flying, B")
     check("no words, nothing spoken",T.prompt_text("","Space")==nil and T.prompt_text(nil,"Space")==nil)

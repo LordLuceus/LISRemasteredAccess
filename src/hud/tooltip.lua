@@ -48,7 +48,10 @@ function M.prompt_text(words,key)
     if type(words)~="string" then return nil end
     local s=words:gsub("<[^>]+>",""):gsub("%s+"," "):gsub("^%s+",""):gsub("%s+$","")
     if s=="" or not s:find("%a") or s:find("^%$") or s:lower()=="dsfasdfasfd" then return nil end
-    if key and key~="" then s=s..", "..key end
+    if key and key~="" then
+        if s:sub(1,#key+1)==key.." " then s=s:sub(#key+2) end
+        s=s..", "..key
+    end
     return s
 end
 -- key_for(shown_key_text) -> the key to name for the device in use.
@@ -134,7 +137,8 @@ end
 function M.exit_at(list,feet,margin)
     margin=margin or 0
     for _,e in ipairs(list or {}) do
-        if e.extent and e.prompt then
+        -- The Dark Room already announces its live level widget.
+        if not e.native_prompt and e.extent and e.prompt then
             if math.abs(feet.X-e.pos.X)<=e.extent.X+margin and math.abs(feet.Y-e.pos.Y)<=e.extent.Y+margin
                 and math.abs(feet.Z-e.pos.Z)<=e.extent.Z+100 then return e end
         end

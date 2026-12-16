@@ -7,6 +7,7 @@
 --    lighthouse), from a small table keyed by the scene's level and actor name.
 local M={}
 local rooms=require("scanner.rooms")
+local barn=require("scanner.barn")
 local function valid(o)
     local ok,r=pcall(function()return o~=nil and o:IsValid() and not o:HasAnyFlags(EObjectFlags.RF_BeginDestroyed|EObjectFlags.RF_FinishDestroyed)end)
     return ok and r==true
@@ -326,7 +327,7 @@ function M.exit_label(text)
     local s=text:gsub("%[[%w_]+%]",""):gsub("^%s+",""):gsub("%s+$","")
     return s
 end
-local function exits(out)
+local function exits(out,controller)
     for _,v in ipairs(FindAllOf("DNEVolume") or {}) do
         local ok,entry=pcall(function()
             if not valid(v) then return nil end
@@ -334,15 +335,20 @@ local function exits(out)
             if not key then return nil end
             if not exit_active(v) then return nil end
             local o,e={X=0,Y=0,Z=0},{X=0,Y=0,Z=0}
-            -- This engine's GetActorBounds takes three arguments (no trailing
-            -- bIncludeFromChildActors); the four-argument form raises an error.
-            v:GetActorBounds(false,o,e)
+            local native_prompt=key=="$GT_HUD_Int_GoToTheJunkyard" and v:GetFullName():find("E4_6A_DarkRoom_LD",1,true)~=nil
+            if native_prompt then
+                o,e=barn.exit_bounds(v,controller,availability.fact_reader(controller))
+                if not o then return nil end
+            else
+                -- This engine's GetActorBounds takes three arguments.
+                v:GetActorBounds(false,o,e)
+            end
             local centre=point(o)
             local prompt=M.translate(key)
             local label=M.exit_label(prompt)
             return {id=v:GetFullName(),label=M.text("exit_label",{name=label}),pos=centre,
                 stand={X=centre.X,Y=centre.Y,Z=centre.Z-(e.Z or 0)},kind="exit",
-                prompt=prompt,extent={X=e.X,Y=e.Y,Z=e.Z}}
+                prompt=prompt,native_prompt=native_prompt,extent={X=e.X,Y=e.Y,Z=e.Z}}
         end)
         if ok and entry then
             out[#out+1]=entry
@@ -351,9 +357,9 @@ local function exits(out)
     end
 end
 -- Active exits only (for announcing the exit prompt when Max is inside one).
-function M.exits()
+function M.exits(controller)
     local out={}
-    exits(out)
+    exits(out,controller)
     return out
 end
 -- The ending nightmare's guide (nightmare/guide.lua): one entry, at the next
@@ -748,6 +754,18 @@ function M.by_room(controller,out,p)
     -- majority of them.
     local blackwell=require("scanner.blackwell")
     for _,e in ipairs(out) do blackwell.prepare(e) end
+    local farm=world and world:match("^[^:]+")=="E4_6A" and barn.area(p)
+    if farm then
+        M.room,M.area,M.total,M.filtered=barn.room,farm,#out,M.ROOM_FILTER
+        local kept=M.filtered and barn.filter(out,farm,p) or out
+        local down=barn.descent(farm,M.text,availability.fact_reader(controller))
+        if down then kept[#kept+1]=down;M.total=M.total+1 end
+        if M.room_logged~=farm then
+            M.room_logged=farm
+            M.report(string.format("scanner_area=%s shown=%d of=%d",farm,#kept,#out))
+        end
+        return kept
+    end
     local room=M.standing_room(controller,p,M.room)
     local how="floor"
     if not room then room=rooms.current(out,p);how="objects" end
@@ -837,7 +855,7 @@ function M.collect(controller)
         return out
     end
     goals(out)
-    exits(out)
+    exits(out,controller)
     local ok,g=pcall(M.guide_entry,controller)
     if ok and g then
         -- The newspaper is the guide's last step: listed on its own only once

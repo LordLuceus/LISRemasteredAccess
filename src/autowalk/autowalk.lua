@@ -480,7 +480,9 @@ function M.start(controller,entry,quiet)
     -- it is never mistaken for a cancel.
     M.active={controller=controller,pawn=pawn,entry=entry,target=point(target),native_from=point(start_feet),walk=plan.new(entry.name,list,entry.through and entry.through+plan.NEAR or nil),armed=not M.moving(),way_survey=way_survey}
     emit("start target="..entry.name.." legs="..#list)
-    if quiet~=true then speak(#list>1 and "walk_start_detour" or "walk_start",{name=entry.name}) end
+    -- An authored approach (for example the barn hatch) need not
+    -- involve a closed door.
+    if quiet~=true then speak(#list>1 and not entry.way_via and "walk_start_detour" or "walk_start",{name=entry.name}) end
     start_leg(M.active)
     if entry.way_via then return M.active~=nil end
     return true
@@ -530,6 +532,29 @@ function M.tick()
     emit("leg_end result="..result.." leg="..s.walk.index)
     if outcome.continue then start_leg(s);return end
     M.active=nil
+    -- Barn jump volumes are just past the navmesh edge. The native
+    -- follower stops 35-50 cm short. Finish the last step with normal
+    -- movement until the game takes over, respecting manual cancellation.
+    if s.entry and s.entry.jump_trigger and outcome.say=="walk_arrived"
+        and (result=="arrived_test_region" or result=="arrived" or result=="stalled") then
+        local target=s.entry.stand
+        local function near(p)
+            return (p.X-target.X)^2+(p.Y-target.Y)^2<=95^2 and math.abs(p.Z-target.Z)<40
+        end
+        if not near(feet(s.pawn)) then speak("walk_blocked",{name=s.entry.name});return end
+        s.offmesh=true
+        M.active=s
+        offmesh.walk(s.controller,s.pawn,{target},function(reason)
+            if M.active~=s then return end
+            M.active=nil
+            emit("jump_end result="..tostring(reason))
+            if reason=="cancelled" then speak("walk_stopped")
+            elseif reason=="cinematic_movement_track" or reason=="input_ignored" then
+                speak("walk_arrived",{name=s.entry.name})
+            else speak("walk_blocked",{name=s.entry.name}) end
+        end,function()return false end,near)
+        return
+    end
     if continue_blackwell(s.controller,s.entry,outcome,result) then return end
     -- Stalled short of the point: plan again from here while it helps.
     if outcome.say=="walk_blocked" and s.entry then

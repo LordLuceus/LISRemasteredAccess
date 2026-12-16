@@ -419,7 +419,7 @@ local function exit_step()
     if exit_check%2~=0 then return end -- twice a second is plenty
     local c=scanner.controller()
     if not (c and control:has_control()) then return end
-    local ok,list=pcall(require("scanner.sources").exits)
+    local ok,list=pcall(require("scanner.sources").exits,c)
     if not ok then return end
     local p=nil
     pcall(function()local cap=c.Pawn.CapsuleComponent;local l=cap:K2_GetComponentLocation();p={X=l.X,Y=l.Y,Z=l.Z-cap:GetScaledCapsuleHalfHeight()}end)
@@ -867,7 +867,7 @@ local function main_step()
                         room_pending=nil
                         if r~=room_spoken or src.area then
                             room_spoken=r
-                            local name=src.area and l10n.text("blackwell_"..src.area) or rooms.room_name(r)
+                            local name=src.area and l10n.text(src.area:match("^barn_") and src.area or "blackwell_"..src.area) or rooms.room_name(r)
                             if setting and not narration_busy then
                                 say(setting,not wait_for_quiet)
                                 log("room described="..r)
