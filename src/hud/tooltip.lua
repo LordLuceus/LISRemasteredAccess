@@ -1,3 +1,4 @@
+local field=require("hud.fields").get
 -- On-screen prompts:
 -- * the HUD's tooltip line (BP_Widget_HUD_View.TextBlock_Tolltip): Max's
 --   thoughts and objectives, read when they change;
@@ -64,9 +65,9 @@ function M.prompt()
     pcall(function()
         for _,w in ipairs(FindAllOf("BP_LiSPromptWidget_View_C") or {}) do
             if on_screen(w) then
-                local words=visible_text(w.SkipWordText)
+                local words=visible_text(field(w,"SkipWordText"))
                 if words then
-                    local shown=visible_text(w.KeyText)
+                    local shown=visible_text(field(w,"KeyText"))
                     found=M.prompt_text(words,M.prompt_key(shown))
                     if found then return end
                 end
@@ -95,7 +96,7 @@ function M.button_prompt()
             if found then break end
             pcall(function()
                 if not on_screen(w) then return end
-                local tb=w.TextBlock_Button
+                local tb=field(w,"TextBlock_Button")
                 if not (tb and tb:IsValid() and tb:IsVisible()) then return end
                 local text=M.prompt_text(tb:GetText():ToString(),M.button_key())
                 if text then found=text;M.button_class=M.BUTTON_WIDGET end
@@ -112,7 +113,7 @@ function M.current()
         pcall(function()
             for _,w in ipairs(FindAllOf(src[1]) or {}) do
                 if on_screen(w) then
-                    local tb=nil;pcall(function()tb=w[src[2]]end)
+                    local tb=nil;pcall(function()tb=field(w,src[2])end)
                     if shown(tb) then
                         local ok,s=pcall(function()return tb:GetText():ToString()end)
                         if ok then text=s end

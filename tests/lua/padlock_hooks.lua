@@ -87,7 +87,7 @@ check(P.due()=='0:2/4','native focus change is spoken')
 digits[2]='1';callbacks['Up Pressed'](v);now=.33
 check(P.due()=='1:2/4','native dial value change is spoken')
 P.check_presence();check(P.active(),'visible current view remains active')
-callbacks['Cancel Pressed']();check(not P.active(),'native cancel clears state')
+callbacks['Cancel Pressed'](v);check(not P.active(),'native cancel clears state')
 v.id=102;v.Digit=-1;callbacks.SpawnDigits(v);now=.44
 check(P.due():find('0, 1, 0, 0',1,true),'reopening reads current digits rather than stale initial values')
 v.visible=false;P.check_presence();check(not P.active(),'native removal without cancel clears state')
@@ -95,6 +95,16 @@ local before=presences;P.check_presence();check(presences==before,'inactive clea
 for _,name in ipairs(names)do addresses[name]=addresses[name]+100 end
 notify(opaque)
 for _,name in ipairs(names)do check(registered[name]==2,'class reload receives fresh hooks: '..name)end
-v.visible=true;callbacks.SpawnDigits(v);callbacks.Exit();check(not P.active(),'exit hook also clears state')
+v.visible=true;callbacks.SpawnDigits(v)
+local next_view=setmetatable({id=103,Digit=-1},{__index=v})
+digits={'0','0','0','0','0','0','0','0'}
+callbacks.SpawnDigits(next_view);now=.55
+check(P.due():find('0, 0, 0, 0, 0, 0, 0, 0',1,true),'new keypad takes ownership')
+local previous_reads=reads
+callbacks['Right Pressed'](v);callbacks.Exit(v)
+check(reads==previous_reads and P.active(),'old keypad cannot read digits or close the new keypad')
+next_view.Digit=0;callbacks['Right Pressed'](next_view);now=.66
+check(P.due()=='0:1/8','new keypad announces just the selected digit')
+callbacks.Exit(next_view);check(not P.active(),'exit hook also clears state')
 print('Padlock construction hooks: '..count..' checks passed')
 return count

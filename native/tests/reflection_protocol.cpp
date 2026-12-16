@@ -23,7 +23,7 @@ struct Stack {
     std::vector<int64_t> integers;
     int duplicates=0, calls=0, discarded=0;
     bool violation=false, prepare_throw=false, resolver_throw=false, getter_throw=false;
-    bool rewind_view=false, padlock=false;
+    bool hud=false, rewind_view=false, padlock=false;
     int index(int i) const {
         const int n=int(values.size()); const int x=i<0?n+i:i-1;
         if (x<0 || x>=n) throw std::runtime_error("fake stack index");
@@ -51,7 +51,7 @@ struct Stack {
         return v.number;
     }
     void prepare_function_call(std::string_view name) {
-        if (name!=(padlock ? lisr::reflection::padlock_resolver : rewind_view ? lisr::reflection::rewind_resolver : lisr::reflection::resolver)) { violation=true; throw std::runtime_error("resolver name"); }
+        if (name!=(hud ? lisr::reflection::hud_resolver : padlock ? lisr::reflection::padlock_resolver : rewind_view ? lisr::reflection::rewind_resolver : lisr::reflection::resolver)) { violation=true; throw std::runtime_error("resolver name"); }
         values.push_back({Value::Function,0,{}});
         if (prepare_throw) throw std::runtime_error("prepare after push");
     }
@@ -115,16 +115,34 @@ int main(int argc,char** argv) {
         {Stack s;s.values[1]=Value::num(123);rejected(s,"numeric property forbidden");}
         {Stack s;s.values[1]=Value::str("OtherProperty");rejected(s,"whitelist");}
         {Stack s;s.values[1]=Value::str("Overlay_Rewind");rejected(s,"dialogue export does not acquire rewind fields");}
+        for (auto name : {"Switcher","Sender","UnreadCount","NewDiaryInfo","PhotoSMSSwitcher",
+                          "TextBlock_Tolltip","TextBlock_Notification","TextBlock_Button",
+                          "SkipWordText","KeyText","WidgetSwitcher_TutoStep"}) {
+            Stack s; s.hud=true; s.values[1]=Value::str(name); s.results[3]=Value::num(2);
+            int r=lisr::reflection::read(s,[&](bool array,uintptr_t,uintptr_t,uintptr_t){
+                check(!array,"HUD object only");
+                s.values.push_back({Value::Userdata,77,{}});
+            },lisr::reflection::Source::hud);
+            check(r==1 && !s.violation,"fresh HUD resolver");
+            Stack other; other.values[1]=Value::str(name); rejected(other,"HUD excluded from dialogue");
+        }
+        for (auto name : {"DialogText","Digit","Overlay_Rewind","DialogButtons_Array","Other"}) {
+            Stack s; s.hud=true; s.values[1]=Value::str(name);
+            int pushes=0;
+            int r=lisr::reflection::read(s,[&](bool,uintptr_t,uintptr_t,uintptr_t){++pushes;},
+                lisr::reflection::Source::hud);
+            check(r==2 && !pushes && !s.calls,"HUD rejects foreign fields");
+        }
         for (auto name : {"RewindBarMaterialInstance","Overlay_Rewind","CanvasPanel_Rewind","Button_RewindIndicator","Image_RewindButtonIndicator"}) {
             Stack s; s.rewind_view=true;s.values[1]=Value::str(name);s.results[3]=Value::num(2);
             int pushes=0;
             int r=lisr::reflection::read(s,[&](bool array,uintptr_t owner,uintptr_t property,uintptr_t offset){
                 check(!array && owner==65536 && property==131072 && offset==48,"rewind typed fresh object pusher");
                 ++pushes;s.values.push_back({Value::Userdata,77,{}});
-            },true);
+            },lisr::reflection::Source::rewind);
             check(r==1 && pushes==1 && !s.violation,"separate rewind resolver and whitelist");
         }
-        {Stack s;s.rewind_view=true;int pushes=0;auto r=lisr::reflection::read(s,[&](bool,uintptr_t,uintptr_t,uintptr_t){++pushes;},true);
+        {Stack s;s.rewind_view=true;int pushes=0;auto r=lisr::reflection::read(s,[&](bool,uintptr_t,uintptr_t,uintptr_t){++pushes;},lisr::reflection::Source::rewind);
             check(r==2 && !pushes && !s.calls,"rewind export cannot acquire dialogue arrays");}
         {Stack s;s.prepare_throw=true;rejected(s,"prepare partial push");}
         {Stack s;s.resolver_throw=true;rejected(s,"resolver partial push/nonstandard exception");}
@@ -179,7 +197,7 @@ int main(int argc,char** argv) {
             }
             {Stack s;s.values[1]=Value::str(name);rejected(s,"dialogue rejects padlock fields");}
             {Stack s;s.rewind_view=true;s.values[1]=Value::str(name);int pushes=0;
-                auto r=lisr::reflection::read(s,[&](bool,uintptr_t,uintptr_t,uintptr_t){++pushes;},true);
+                auto r=lisr::reflection::read(s,[&](bool,uintptr_t,uintptr_t,uintptr_t){++pushes;},lisr::reflection::Source::rewind);
                 check(r==2 && !pushes && !s.calls,"rewind rejects padlock fields");}
         }
         if (argc==2 && std::string_view(argv[1])=="--force-failure") check(false,"injected failure");

@@ -89,6 +89,7 @@ local rewind=require('rewind.runtime').new({
     end,
 })
 local function playable()return not in_menu() and control:has_control() end
+local board=require("scenes.investigation_board")
 -- The scanner, facing and Home also work while Max chooses a shooting target
 -- in the junkyard (the game holds her, but the camera aims; keyboard players
 -- have no other way to turn it).
@@ -135,6 +136,7 @@ local function run_keys()
         if not ok then log("key_error="..tostring(err)) end
     end
 end
+local board_command
 bind_key(Key.HOME,on_game(function()
     if cutscenes and cutscenes:reread() then return end
     if not playable() and scene_descriptions and scene_descriptions:reread()then return end
@@ -142,6 +144,7 @@ bind_key(Key.HOME,on_game(function()
     if padlock.active() then say(padlock.current(),true);log('padlock_home');return end
     if journal_photo_reread and journal_photo_reread() then return end
     if picture_reread and picture_reread() then return end
+    if board_command("describe") then return end
     if not can_scan() then
         local text=nil
         if reread then local ok,t=pcall(reread);if ok then text=t end end
@@ -151,8 +154,8 @@ bind_key(Key.HOME,on_game(function()
     end
 end))
 bind_key(Key.HOME,{ModifierKey.CONTROL},on_game(repeat_last))
-bind_key(Key.PAGE_DOWN,on_game(function()if can_scan() then scanner.command("next") end end),{["repeat"]=true})
-bind_key(Key.PAGE_UP,on_game(function()if can_scan() then scanner.command("previous") end end),{["repeat"]=true})
+bind_key(Key.PAGE_DOWN,on_game(function()if not board_command("next") and can_scan() then scanner.command("next") end end),{["repeat"]=true})
+bind_key(Key.PAGE_UP,on_game(function()if not board_command("previous") and can_scan() then scanner.command("previous") end end),{["repeat"]=true})
 -- These letters retain their native behavior elsewhere and are suppressed,
 -- along with other mod shortcuts, while the native editor captures a key.
 bind_key(Key.W,on_game(function()if keybindings.active and keybind_move then keybind_move(-1) end end),{["repeat"]=true})
@@ -176,6 +179,11 @@ local face_probe_tick=nil
 local face_probe_tick_reader=nil
 local help=require("core.help")
 local preview=require("core.preview")
+do
+    local fields=require("hud.fields")
+    fields.log=log
+    fields.configure()
+end
 local tutorial=require("hud.tutorial")
 local tooltip=require("hud.tooltip")
 local sms=require("hud.sms")
@@ -195,6 +203,15 @@ local journal_cursor=journal.cursor()
 local journal_open=false
 local journal_move -- defined with the journal step below
 local choices=require("dialogue.choices")
+board_command=function(cmd,c,gamepad)
+    if in_menu() or journal_open then return false end
+    c=c or scanner.controller()
+    if not c or c:GetWorld():GetFName():ToString()~="E4_3C" then board.reset();return false end
+    if control.suppressed then board.reset();return true end
+    if padlock.active() or picture.active() then return true end
+    if gamepad==nil then gamepad=not cmd and controls.using_gamepad() end
+    return board.update(c,cmd,gamepad)
+end
 local dialogue_scene=require("cutscenes.dialogue")
 local choice_history=require("dialogue.framing").new()
 function choice_scene.cancel()
@@ -224,7 +241,7 @@ local function face_selected()
     local c=scanner.controller()
     if c then face.start(c,scanner.selected()) end
 end
-local function show_help()
+local function show_help(from_pad)
     if scene_descriptions and scene_descriptions.active and not playable() then
         scene_descriptions:help(controls.using_gamepad());return
     end
@@ -233,6 +250,8 @@ local function show_help()
     end
     padlock.check_presence()
     local gamepad=controls.using_gamepad()
+    if not control.suppressed and not padlock.active() and not picture.active()
+        and board_command("help",nil,from_pad==true or gamepad) then return end
     local current=menu_snapshot and menu_snapshot()
     local consent_help=current and current.consent and consent.help(gamepad)
     say(consent_help or padlock.help(gamepad) or (keybindings.active and l10n.text(gamepad and 'keybind_help_pad' or 'keybind_help_keys'))
@@ -265,6 +284,7 @@ for n,k in ipairs({Key.ONE,Key.TWO,Key.THREE,Key.FOUR}) do
         if choices.options() then choices.choose(n);return end
         -- An open pop-up takes the number keys too, with or without control.
         local c0=scanner.controller()
+        if board_command(n,c0) then return end
         local pop=false;pcall(function()local _,open=actions.focused(c0);pop=open==true end)
         if not pop and not playable() then return end
         local c=scanner.controller();if c then actions.trigger(c,n) end
@@ -897,7 +917,8 @@ local function main_step()
             -- The focused object's pop-up is announced whenever the game opens
             -- one, even while it holds Max (the alarm at the start of Episode 2:
             -- "Snooze" while she lies in bed, before control returns).
-            if c and not in_menu() then actions.tick(c) end
+            if not c then board.reset()
+            elseif not in_menu() and not board_command(nil,c) then actions.tick(c) end
             if c and control:has_control() and not in_menu() then pcall(exit_step) end
             if face_probe_tick then face_probe_tick() end
             if face_probe_tick_reader then face_probe_tick_reader() end
@@ -933,18 +954,24 @@ local function pad_step()
             local movie_open=cutscenes and cutscenes.active
             local scene_open=scene_descriptions and scene_descriptions.active and not playable()
             local picture_open=not journal_open and not in_menu() and (movie_open or scene_open or picture.active())
-            local active=buttons>=0 and can_scan() and not journal_open and not picture_open
-            for _,cmd in ipairs(pad:update(buttons,active,os.clock(),picture_open)) do
-                if cmd=="repeat" then repeat_last()
+            local available=buttons>=0 and not journal_open and not picture_open and not padlock.active()
+            local board_open=available and board.active() and not control.suppressed and not in_menu()
+            -- Let a pending move time out even if the pad disconnects.
+            if board.active() and board.focus_due() and board_open then board_command(nil,nil,true) end
+            local active=available and not board.active() and can_scan()
+            for _,cmd in ipairs(pad:update(buttons,active,os.clock(),picture_open,board_open)) do
+                if board_open and (cmd=="previous" or cmd=="next" or cmd=="describe") then
+                    if not choices.options() then board_command(cmd,nil,true) end
+                elseif cmd=="repeat" then repeat_last()
                 elseif cmd=="picture_reread" then
                     if movie_open then cutscenes:reread()
                     elseif scene_open then scene_descriptions:reread()else picture_reread()end
                 elseif cmd=="autowalk" then walk_toggle()
                 elseif cmd=="face" then face_selected()
-                elseif cmd=="help" then padlock.controller_help();show_help()
+                elseif cmd=="help" then padlock.controller_help();show_help(true)
                 elseif cmd=="preview" then next_preview()
-            elseif cmd=="pool_bypass" then toggle_pool_bypass()
-            elseif cmd=="room_filter" then toggle_room_filter()
+                elseif cmd=="pool_bypass" then toggle_pool_bypass()
+                elseif cmd=="room_filter" then toggle_room_filter()
                 else scanner.command(cmd) end
             end
         end)
@@ -971,6 +998,7 @@ LoopInGameThreadWithDelay(50,function()
         -- Fresh native state before the slower control-cue poll. Short/fast
         -- rewinds can begin and finish between those polls.
         local rok,rerr=pcall(rewind.tick,rewind,os.clock())
+        if control.suppressed then board.reset() end
         if not rok then rewind:cancel();log('rewind_error='..tostring(rerr))end
         local cok,cerr=pcall(cutscenes.tick,cutscenes)
         if not cok then cutscenes:cancel();log('cutscene_error='..tostring(cerr))end

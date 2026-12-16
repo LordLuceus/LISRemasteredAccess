@@ -85,10 +85,17 @@ local env=setmetatable({LoopInGameThreadWithDelay=function(ms,fn)check(ms==50,'E
     padlock={install=noop,check_presence=noop,due=noop},run_keys=noop,picture={poll=noop},run_delayed=noop,
     rewind=fake_rewind,cutscenes={tick=noop,cancel=noop},scene_descriptions={tick=noop,cancel=noop},pad_step=noop,lighthouse_fast_step=noop,polarewind={tick=noop},menu_step=noop,
     main_step=function()mains=mains+1;check(ticks>=mains*5,'Rewind tick precedes slow control processing')end,
-    face={tick=noop},log=function(e)errors[#errors+1]=e end}, {__index=_G})
+    control={},board={reset=noop},face={tick=noop},log=function(e)errors[#errors+1]=e end}, {__index=_G})
 assert(load(main:sub(start,finish-1),'registered rewind loop','t',env))()
 for _=1,20 do callback()end
 check(ticks==20 and mains==2 and #errors==0,'Registered callback actually reaches rewind polling every beat')
+local resets=0
+env.board.reset=function()resets=resets+1 end
+env.control.suppressed=true
+callback()
+env.control.suppressed=false
+callback()
+check(resets==1,'A short rewind clears the board cursor between slow polls')
 fake_rewind.tick=function()error('injected rewind error')end;callback()
 check(cancels==1 and #errors==1 and errors[1]:find('rewind_error=',1,true),'Registered failure path clears stale rewind state')
 rawset(_G,resolver_name,old_resolver);FindAllOf,EObjectFlags=old_find,old_flags

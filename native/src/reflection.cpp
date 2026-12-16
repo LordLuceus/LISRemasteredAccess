@@ -101,7 +101,7 @@ extern "C" __declspec(dllexport) int lisr_reflection_read(lua_State* state) noex
 }
 
 // Separate allowlist/resolver: never widens the existing dialogue entry point.
-extern "C" __declspec(dllexport) int lisr_rewind_view_read(lua_State* state) noexcept {
+static int read_view(lua_State* state, lisr::reflection::Source source) noexcept {
     static const bool compatible = exact_loader();
     if (!compatible) return 0;
     try {
@@ -111,8 +111,16 @@ extern "C" __declspec(dllexport) int lisr_rewind_view_read(lua_State* state) noe
                 reinterpret_cast<RC::Unreal::UObject*>(address),
                 reinterpret_cast<void*>(address + offset), reinterpret_cast<RC::Unreal::FProperty*>(property)};
             RC::LuaType::push_objectproperty(params);
-        }, true);
+        }, source);
     } catch (...) { return 0; }
+}
+
+extern "C" __declspec(dllexport) int lisr_rewind_view_read(lua_State* state) noexcept {
+    return read_view(state, lisr::reflection::Source::rewind);
+}
+
+extern "C" __declspec(dllexport) int lisr_hud_read(lua_State* state) noexcept {
+    return read_view(state, lisr::reflection::Source::hud);
 }
 
 // Hook-local only: resolver validates current class metadata, inner type and

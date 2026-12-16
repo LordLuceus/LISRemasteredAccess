@@ -1,6 +1,11 @@
 -- English interface: interactions.
 -- Stable keys; preserve placeholders when editing or translating.
 return {
+    board_help="Investigation board. Page Up and Page Down browse clues. Home repeats. Press the announced number for an action.",
+    board_help_pad="Investigation board. D-pad left and right focus the previous or next clue. Up repeats. Use the announced face buttons.",
+    board_unfocused="Not focused",
+    board_clue="{owner}, clue {number}. {name}. {index} of {count}",
+    board_selected="Selected",
     focus_actions="{name}. {actions}.",
     focus_action="{index}, {label}",
     focus_no_actions="{name}. No actions available.",

@@ -380,7 +380,7 @@ local env=setmetatable({LoopInGameThreadWithDelay=function(_,fn)callback=fn end,
     padlock={install=noop,check_presence=noop,due=noop},run_keys=noop,picture={poll=noop},run_delayed=noop,
     rewind={tick=noop,cancel=noop},cutscenes={tick=noop,cancel=noop},scene_descriptions=fake,
     pad_step=noop,lighthouse_fast_step=noop,polarewind={tick=noop},menu_step=noop,main_step=noop,
-    face={tick=noop},log=function(e)errors[#errors+1]=e end},{__index=_G})
+    control={},board={reset=noop},face={tick=noop},log=function(e)errors[#errors+1]=e end},{__index=_G})
 assert(load(main:sub(start,finish-1),'registered classroom callback','t',env))()
 for _=1,20 do callback()end
 check(ticks==20 and #errors==0,'classroom reader runs in registered 50ms loop')

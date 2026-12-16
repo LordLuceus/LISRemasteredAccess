@@ -95,8 +95,16 @@ function M.due()
     if not opening then return selected_text() end
     return M.text('padlock_open',{count=#state.digits})..' '..M.current()
 end
+-- Nathan's four-digit view keeps receiving input after the eight-digit
+-- view opens. Only a new opening can transfer ownership of the keypad.
+local function owns_input(view)
+    local current=state or unavailable
+    return not current or (view and view:IsValid() and view:GetAddress()==current.id)
+end
 local function capture(self,event)
-    local ok,snapshot,id=reader.snapshot(unwrap(self))
+    local view=unwrap(self)
+    if event~='SpawnDigits' and event~='OpenMenuImplementable' and not owns_input(view) then return end
+    local ok,snapshot,id=reader.snapshot(view)
     if ok then
         M.update(snapshot.id,snapshot.digits,snapshot.selected,event)
     else
@@ -138,7 +146,9 @@ function M.install()
         local f=StaticFindObject(path)
         if f and f:IsValid() and installed[path]~=f:GetAddress() then
             local address=f:GetAddress()
-            local ok,err=pcall(RegisterHook,path,function()M.clear(event)end)
+            local ok,err=pcall(RegisterHook,path,function(self)
+                if owns_input(unwrap(self)) then M.clear(event) end
+            end)
             if ok then installed[path]=address;reported[path]=nil else hook_failure(path,address,err) end
         end
     end

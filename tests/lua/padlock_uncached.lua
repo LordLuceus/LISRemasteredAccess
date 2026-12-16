@@ -174,10 +174,10 @@ local function run()
     check(P.active() and P.current()=='padlock_unavailable' and P.help(false)=='padlock_keyboard','known view retains Home and help context')
     check(P.configure_reader(provider),'callback helper recovers');hooks.DialFocused(view);now=.44
     check(P.due()~=nil and P.current():find('0, 5, 7, 2',1,true),'later snapshot recovers')
-    hooks['Cancel Pressed']();check(not P.active(),'cancel clears context')
+    hooks['Cancel Pressed'](view);check(not P.active(),'cancel clears context')
     fixture({values={'9','0'},selected=-1});hooks.SpawnDigits(view);now=.55
     check(P.due():find('9, 0',1,true),'reopen gets new values at reused address')
-    hooks.Exit();check(not P.active(),'exit clears context')
+    hooks.Exit(view);check(not P.active(),'exit clears context')
     check(ordinary==0,'no ordinary reflected field access in any test')
     local weak=setmetatable({view,children[1],captions[1],props.Digit},{__mode='v'})
     -- The provider is intentionally allowed to own fixture wrappers; release it

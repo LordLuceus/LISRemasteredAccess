@@ -16,8 +16,15 @@ local DELAY,RATE=0.45,0.18
 function M.new()return setmetatable({previous=0,thumb_used=false,thumb_started=false,repeat_at={}},M)end
 -- buttons: current bits (or -1 when no controller); now: seconds.
 -- Returns a list of command names.
-function M:update(buttons,active,now,picture_open)
+function M:update(buttons,active,now,picture_open,board_open)
     local out={}
+    -- Don't carry a held direction or stick release between scanner and clues.
+    if self.board_open~=(board_open==true) then
+        self.board_open=board_open==true
+        self.thumb_started=false
+        self.repeat_at={}
+    end
+    active=active or self.board_open
     if buttons<0 then buttons=0 end
     local edge=buttons & ~self.previous
     local released=self.previous & ~buttons
@@ -46,7 +53,7 @@ function M:update(buttons,active,now,picture_open)
         self.previous=buttons;return out
     end
     if thumb and (buttons&(UP|DOWN|LEFT|RIGHT))~=0 then self.thumb_used=true end
-    if (released&THUMB)~=0 and self.thumb_started and not self.thumb_used then out[#out+1]="face" end
+    if not self.board_open and (released&THUMB)~=0 and self.thumb_started and not self.thumb_used then out[#out+1]="face" end
     if thumb then
         if (edge&UP)~=0 then out[#out+1]="help" end
         if (edge&RIGHT)~=0 then out[#out+1]="repeat" end
@@ -56,7 +63,7 @@ function M:update(buttons,active,now,picture_open)
         self.repeat_at={}
     else
         if (edge&UP)~=0 then out[#out+1]="describe" end
-        if (edge&DOWN)~=0 then out[#out+1]="autowalk" end
+        if not self.board_open and (edge&DOWN)~=0 then out[#out+1]="autowalk" end
         for _,b in ipairs({{LEFT,"previous"},{RIGHT,"next"}}) do
             local bit,cmd=b[1],b[2]
             if (edge&bit)~=0 then out[#out+1]=cmd;self.repeat_at[bit]=now+DELAY

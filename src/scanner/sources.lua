@@ -147,10 +147,8 @@ M.LOOK_FACTS={
 -- Objects registered at any point during this level visit: id -> actor.
 local remembered,remembered_world={},nil
 local dropout_logged={}
-local function interactions(controller,out)
-    local w=nil;pcall(function()w=controller:GetWorld():GetFName():ToString()end)
-    if w~=remembered_world then remembered={};remembered_world=w;dropout_logged={} end
-    local is_active=availability.fact_reader(controller)
+M.action_conditions=all_conditions
+function M.registered(controller)
     local component=component_of(controller)
     if not component then report_once("component","scanner_source error=no_interaction_component");return end
     -- Copy the actor references out first, then read them. Reading names
@@ -161,6 +159,14 @@ local function interactions(controller,out)
         local ok,a=pcall(function()return v:get()end)
         if ok and valid(a) then actors[#actors+1]=a end
     end)
+    return actors
+end
+local function interactions(controller,out)
+    local w=nil;pcall(function()w=controller:GetWorld():GetFName():ToString()end)
+    if w~=remembered_world then remembered={};remembered_world=w;dropout_logged={} end
+    local is_active=availability.fact_reader(controller)
+    local actors=M.registered(controller)
+    if not actors then return end
     local seen={}
     local function read(a,registered)
             local ok,entry=pcall(function()

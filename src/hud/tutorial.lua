@@ -1,3 +1,4 @@
+local field=require("hud.fields").get
 -- Tutorial prompts (BWFTutorial_Widget). Every tutorial text sits in this one
 -- widget and all of them count as visible while it is on screen, so the shown
 -- prompt is found by following the widget's switchers: WidgetSwitcher_TutoStep's
@@ -102,7 +103,7 @@ function M.current(gamepad)
         if M.trace and M.last_sig~="hidden" then M.last_sig="hidden";M.log("tutorial_step widget_hidden") end
         return nil
     end
-    local step=nil;pcall(function()step=w.WidgetSwitcher_TutoStep end)
+    local step=nil;pcall(function()step=field(w,"WidgetSwitcher_TutoStep") end)
     if not valid(step) then return nil end
     local blocks={}
     collect(step,blocks,0)

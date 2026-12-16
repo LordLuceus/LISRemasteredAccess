@@ -2,6 +2,13 @@
 
 Player-facing changes, newest first.
 
+## In development — 2026-12-16
+
+- Changed how the mod reads the HUD to reduce crash risk after repeated rewinds. Rewinding clears the board cursor. Nathan's eight-digit keypad now reads just the selected digit as you edit.
+
+- Added keyboard and controller support for the Episode 4 investigation board. Page Up and Page Down browse clues. D-pad left and right move the camera to each clue so you can use the game's face buttons. D-pad up repeats the clue.
+- Added English descriptions for 75 board images, including Nathan's messages, David's surveillance photos and Frank's ledger.
+
 ## In development — 2026-12-12
 
 - Added Episode 3 descriptions for the diner graffiti, upstairs poster, pool dummy, snow globe and other objects. Home also describes doors, switches and hiding places. Looking at the science lab skeleton now leaves the automatic description to the timed scene.

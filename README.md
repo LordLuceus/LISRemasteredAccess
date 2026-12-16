@@ -493,6 +493,33 @@ now. It can be too low for the camera to reach, or not available yet in the
 story: in the opening classroom, the other objects on your desk only open up
 after you look at the photo.
 
+### Episode 4 investigation board
+
+In Chloe's room, browse groups with **Page Up / Page Down** or **D-pad
+left / right**. Walk over with **Shift+Home** or **D-pad down**. When the
+group you want has focus, press **1** or the announced **Investigate** button.
+
+Once the group opens, **D-pad left and right** aim the camera at the
+previous or next clue. Wait for the reader to announce the face buttons,
+then press the one you want. If you hear “Not focused,” the game hasn't
+confirmed that clue as the target. Press **D-pad up** to check again.
+
+| Keyboard | Controller | Action |
+| --- | --- | --- |
+| Page Up / Page Down | D-pad left / right | Previous / next clue, wrapping at either end. The D-pad also moves native focus. |
+| 1 | Native Look button | Look, when offered |
+| 2 | Native action button | Select, Deselect, Unlock or Read, when offered |
+| Home | D-pad up | Repeat the clue and actions, or describe the open picture |
+| F1 | Hold left-stick click and press D-pad up | Hear controls for the board, picture or lock |
+
+The reader announces whose clue it is, its number, its position in the
+current list and whether it is selected. The clue number stays the same
+within a stage even when other clues drop out of the list.
+
+The game checks your selections and returns you to the room between stages.
+The phone uses the same digit controls as the garage lock below. In the
+message viewer, use A and D or D-pad left and right to turn pages.
+
 ### Garage combination lock
 
 The garage padlock announces its displayed code when you open code entry.

@@ -201,5 +201,32 @@ for _,name in ipairs({'hud.viewer','core.help','core.text','core.localization','
 for _=1,100 do game_loop() end
 check(padlock_presence>=20,'actual gameplay loop retains padlock presence checks')
 check(padlock_installs==0,'actual gameplay loop never polls padlock hook installation')
+local board=fake_require('scenes.investigation_board')
+control.suppressed=false
+local commands={}
+board.active=function()return true end
+board.update=function(_,cmd,pad)
+    if cmd then commands[#commands+1]=pad and tostring(cmd) or 'keyboard' end
+    return true
+end
+fake_require('scanner.scanner').controller=function()return {GetWorld=function()return {
+    GetFName=function()return {ToString=function()return 'E4_3C' end} end,
+}end}end
+local function tap(mask)
+    buttons=mask;game_loop();buttons=0;game_loop()
+end
+buttons=0;game_loop()
+tap(8);tap(4);tap(1);tap(0x40);tap(2);tap(0x41)
+tap(0x1000);tap(0x2000);tap(0x4000);tap(0x8000)
+check(table.concat(commands,',')=='next,previous,describe,help','board only binds browsing, reread and help: '..table.concat(commands,','))
+tap(0xA)
+check(#commands==5 and commands[5]=='next','diagonal cannot select while browsing')
+fake_require('hud.padlock').active=function()return true end
+tap(8);tap(2)
+fake_require('hud.padlock').active=function()return false end
+current_page={id=2,index=1,count=1,text='Photo',reading=false,key='2:1:picture'}
+tap(4);tap(8)
+current_page=nil
+check(#commands==5,'keypad and picture keep their own D-pad input')
 print('Main description wiring: '..checks..' checks passed')
 return checks

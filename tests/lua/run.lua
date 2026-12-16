@@ -55,7 +55,7 @@ do
 end
 -- Every English placeholder must be one the mod knows how to fill.
 do
-    local known={menu_key=true,cancel_key=true,value=true,confirm_key=true,back_key=true,index=true,count=true,name=true,label=true,actions=true,options=true,key=true,text=true,total=true,position=true,digits=true}
+    local known={owner=true,number=true,menu_key=true,cancel_key=true,value=true,confirm_key=true,back_key=true,index=true,count=true,name=true,label=true,actions=true,options=true,key=true,text=true,total=true,position=true,digits=true}
     local en=require("lang.en")
     for key,s in pairs(en) do
         check("string type "..key,type(s)=="string")
@@ -2093,7 +2093,11 @@ end
 do
     do
         package.loaded["hud.tooltip"]=nil
+        local fields=require("hud.fields")
+        local original=fields.get
+        fields.get=function(w,key)return w[key] end
         local T=require("hud.tooltip")
+        fields.get=original
         local old=_G.FindAllOf
         local walked=false
         local function tb(text,vis)return {IsValid=function()return true end,IsVisible=function()return vis end,GetText=function()return {ToString=function()return text end} end} end
@@ -2795,7 +2799,7 @@ do
     local ok,total=pcall(dofile,'tests/lua/room_way_walk.lua')
     if ok then count=count+total else check('room way object navigation',false,tostring(total))end
 end
-for _,name in ipairs({'office_crossing','blackwell_navigation','routing_grid_regressions','routing_clearance','routing_recovery','routing_corner_follow'}) do
+for _,name in ipairs({'hud_fields','investigation_board','office_crossing','blackwell_navigation','routing_grid_regressions','routing_clearance','routing_recovery','routing_corner_follow'}) do
     local ok,total=pcall(dofile,'tests/lua/'..name..'.lua')
     if ok then count=count+total else check(name,false,tostring(total))end
 end

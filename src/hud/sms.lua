@@ -1,3 +1,4 @@
+local field=require("hud.fields").get
 -- New text message notifications on the HUD (BP_Widget_HUD_View).
 -- When a text arrives the game fills the HUD's Sender and UnreadCount text
 -- blocks (ShowSMSPreviewImplementable: inSMSText, inUnreadSMSCount), switches
@@ -40,11 +41,12 @@ function M.observe()
             if valid(w) and w:IsInViewport() then
                 local o={}
                 pcall(function()o.hud=w:GetAddress()end)
-                o.sender=text_of(w.Sender)
-                o.count=text_of(w.UnreadCount)
-                local idx=nil;pcall(function()idx=w.PhotoSMSSwitcher:GetActiveWidgetIndex()end)
+                o.sender=text_of(field(w,"Sender"))
+                o.count=text_of(field(w,"UnreadCount"))
+                local idx=nil;pcall(function()idx=field(w,"PhotoSMSSwitcher"):GetActiveWidgetIndex()end)
                 o.sms=idx==0
-                pcall(function()o.playing=w:IsAnimationPlaying(w.NewDiaryInfo)==true end)
+                local animation=field(w,"NewDiaryInfo")
+                if animation then pcall(function()o.playing=w:IsAnimationPlaying(animation)==true end) end
                 obs=o
                 return
             end

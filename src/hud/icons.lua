@@ -1,3 +1,4 @@
+local field=require("hud.fields").get
 -- The two story icons the game shows without any spoken or readable cue:
 -- * the butterfly (ButterflyIcon): "This action will have consequences...";
 --   the widget's ConsequencesText is set from the game's own localized line
@@ -27,7 +28,7 @@ local function visible(icon)
             -- SetVisibility Hidden) and the widget itself only steps through
             -- its frames, so the widget being shown is the signal.
             if icon.whole then return w end
-            local v=nil;pcall(function()v=w.Switcher:GetVisibility()end)
+            local v=nil;pcall(function()v=field(w,"Switcher"):GetVisibility()end)
             M.state(icon.class,v)
             if v==SHOWING then return w end
         end
