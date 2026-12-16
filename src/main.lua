@@ -834,19 +834,20 @@ local function main_step()
             if room_tick%4==0 and playable() then
                 local src=require("scanner.sources")
                 pcall(src.collect,c0)
-                local r=src.room
-                if r~=room_last then room_last=r;room_pending=1
+                local r=require("scanner.blackwell").setting_room(src.room,src.area)
+                local key=src.area or r
+                if key~=room_last then room_last=key;room_pending=1
                 elseif room_pending then
                     room_pending=room_pending+1
-                    local setting=game_language=="en" and require("descriptions.rooms")[r]
+                    local setting=r~=room_spoken and game_language=="en" and require("descriptions.rooms")[r]
                     local wait_for_quiet=setting and not require("descriptions.episode1_rooms")[r]
                     local narration_busy=scene_descriptions.active or cutscenes.active or choices.options()
                     if room_pending>=2 and (not wait_for_quiet or (not narration_busy
                         and require("dialogue.playback").quiet()==true)) then
                         room_pending=nil
-                        if r~=room_spoken then
+                        if r~=room_spoken or src.area then
                             room_spoken=r
-                            local name=rooms.room_name(r)
+                            local name=src.area and l10n.text("blackwell_"..src.area) or rooms.room_name(r)
                             if setting and not narration_busy then
                                 say(setting,not wait_for_quiet)
                                 log("room described="..r)

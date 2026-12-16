@@ -1,6 +1,6 @@
 -- Scanner list logic, independent of the game (covered by offline tests).
 -- Entries: {id=stable identity, label=spoken name, pos={X,Y,Z}}.
--- * Ordered nearest first by ground distance; height is reported separately.
+-- * Timed goals first, then walking or ground distance. Height is separate.
 -- * Duplicate names get letters by identity, not distance ("Bottle, A"), so
 --   walking past two bottles doesn't swap their names.
 -- * The selection stays on the same object when the order changes.
@@ -20,11 +20,20 @@ function M:update(entries,player)
             for i,e in ipairs(g) do e.name=e.label..", "..(i<=#LETTERS and LETTERS:sub(i,i) or tostring(i)) end
         else g[1].name=g[1].label end
     end
-    for _,e in ipairs(entries) do e.distance=ground(e.pos,player) end
+    for _,e in ipairs(entries) do e.distance=e.walk_distance or ground(e.pos,player) end
     table.sort(entries,function(a,b)
+        if (a.priority==true)~=(b.priority==true) then return a.priority==true end
         if a.distance~=b.distance then return a.distance<b.distance end
         return a.id<b.id
     end)
+    -- A newly opened timed crossing gets the next forward press even
+    -- when the player still has Chloe selected. Allow normal cycling after.
+    local first=entries[1]
+    local priority=first and first.priority and first.id or nil
+    if priority~=self.priority then
+        self.priority=priority
+        self.pending_priority=priority
+    end
     self.entries=entries
     if self.selected then
         local still=false
@@ -46,6 +55,8 @@ function M:move(step)
     local n=#self.entries
     if n==0 then self.selected=nil;return nil end
     local i=self.selected and self:index_of(self.selected)
+    if step>0 and self.pending_priority and self.pending_priority~=self.selected then i=nil end
+    self.pending_priority=nil
     if not i then i=step>0 and 1 or n
     else i=((i-1+step)%n)+1 end
     self.selected=self.entries[i].id

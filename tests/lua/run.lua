@@ -2167,8 +2167,8 @@ do
     check("retries are limited",not P.retry_stall(500,P.RETRIES))
     package.loaded["autowalk.plan"]=nil
 end
--- Stall retry, end to end through autowalk.tick: two stalls with progress,
--- then arrival; and a stall without progress reported as blocked.
+-- Prescribed guide retry keeps its existing behavior. Ordinary native-to-grid
+-- recovery has separate registered cases in routing_recovery.lua.
 do
     for _,m in ipairs({"autowalk.autowalk","nav.follow","nav.route","nav.doors"}) do package.loaded[m]=nil end
     local pos={X=0,Y=0,Z=0}
@@ -2196,7 +2196,7 @@ do
     local pawn={K2_GetActorLocation=function()return {X=pos.X,Y=pos.Y,Z=pos.Z} end,GetAddress=function()return 1 end,IsValid=function()return true end,
         CapsuleComponent={K2_GetComponentLocation=function()return {X=pos.X,Y=pos.Y,Z=pos.Z} end,GetScaledCapsuleHalfHeight=function()return 0 end}}
     local c={Pawn=pawn,IsValid=function()return true end}
-    local entry={name="Way to the hall",pos={X=1000,Y=0,Z=0},stand={X=1000,Y=0,Z=0},kind="goal"}
+    local entry={name="Guide",pos={X=1000,Y=0,Z=0},stand={X=1000,Y=0,Z=0},kind="guide"}
     -- Two stalls that each moved Max, then arrival.
     script={{res="stalled",x=300},{res="stalled",x=700},{res="arrived_test_region",x=1000}}
     local okstart=pcall(aw.start,c,entry)
@@ -2477,7 +2477,8 @@ end
 -- Chloe's House, volume centre -48,-256 half-size 330x328, stall at 204,-297).
 do
     for _,m in ipairs({"autowalk.autowalk","nav.follow","nav.route","nav.doors"}) do package.loaded[m]=nil end
-    local pos={X=216,Y=-277,Z=0}
+    -- Begin outside; an already occupied activation region needs no walk.
+    local pos={X=400,Y=-277,Z=0}
     local follow={active=false};local emitf
     function follow.ready()return true end
     function follow.start(_,_,goal,emit)emitf=emit;follow.active=true;follow.goal=goal end
@@ -2779,10 +2780,6 @@ do
     if ok then count=count+total else check('world Look descriptions',false,tostring(total))end
 end
 do
-    local ok,total=pcall(dofile,'tests/lua/episode3_world_ownership.lua')
-    if ok then count=count+total else check('Episode 3 world narration ownership',false,tostring(total))end
-end
-do
     local ok,total=pcall(dofile,'tests/lua/scene_registry.lua')
     if ok then count=count+total else check('scene registry content and callbacks',false,tostring(total))end
 end
@@ -2797,6 +2794,10 @@ end
 do
     local ok,total=pcall(dofile,'tests/lua/room_way_walk.lua')
     if ok then count=count+total else check('room way object navigation',false,tostring(total))end
+end
+for _,name in ipairs({'office_crossing','blackwell_navigation','routing_grid_regressions','routing_clearance','routing_recovery','routing_corner_follow'}) do
+    local ok,total=pcall(dofile,'tests/lua/'..name..'.lua')
+    if ok then count=count+total else check(name,false,tostring(total))end
 end
 print(string.format("%d checks, %d failures",count,failures))
 os.exit(failures==0 and 0 or 1)

@@ -4,8 +4,8 @@
 -- E3_1A_MaxRoom_LD:PersistentLevel.LiSInteractionActor_Bed_3"). The scanner
 -- lists only the current room's objects, plus the connections to other rooms
 -- (doors and exits), the user's design (31 Oct). Scenes built as one level
--- (the pool, the junkyard, the diner, the campus) have one room and are not
--- narrowed.
+-- (the junkyard, the diner, the campus) usually have one room. Episode 3
+-- Blackwell adds spatial subdivisions in scanner.blackwell.
 --
 -- Which room Max is in: the room of the objects nearest her. Her own actor is
 -- in the persistent level, so it says nothing; the nearest few non-door objects

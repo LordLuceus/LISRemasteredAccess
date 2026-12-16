@@ -26,10 +26,13 @@ local function viewpoint(c)
     return {X=p.X,Y=p.Y,Z=p.Z},yaw
 end
 local described_room
+local function setting_room()
+    return require("scanner.blackwell").setting_room(sources.room,sources.area)
+end
 local function refresh(c)
     local player=viewpoint(c)
     local entries=sources.collect(c)
-    if described_room~=sources.room then described_room=nil end
+    if described_room~=setting_room() then described_room=nil end
     return list:update(entries,player)
 end
 -- Once per room, on the first readout there: how many objects the room filter
@@ -46,7 +49,7 @@ local function announce(entry,index,setting,repeat_request)
     local c=controller();if not c then return end
     local player,yaw=viewpoint(c)
     local text=R.describe(entry,index,#list.entries,player,yaw)
-    local hint=M.filter_hint(sources.room,#list.entries,sources.total,sources.filtered)
+    local hint=M.filter_hint(sources.area or sources.room,#list.entries,sources.total,sources.filtered)
     if hint then text=text..". "..hint end
     if setting then text=text:gsub("%.$","")..". "..setting end
     M.say(text,repeat_request)
@@ -74,9 +77,10 @@ function M.command(cmd,expected_id,repeat_request)
         if M.language()=="en" then
             if e and not expected_id and M.request_world_look and M.request_world_look(e,c,reread_world_object) then return true end
             local descriptions=require("descriptions.episode1_rooms")
-            if sources.room and sources.room~=described_room then
-                setting=require("descriptions.rooms")[sources.room]
-                if setting then described_room=sources.room end
+            local room=setting_room()
+            if room and room~=described_room then
+                setting=require("descriptions.rooms")[room]
+                if setting then described_room=room end
             end
             local objects=e and descriptions.objects[e.sublevel]
             local detail=objects and objects[e.id:match("PersistentLevel%.([^%.]+)$")]

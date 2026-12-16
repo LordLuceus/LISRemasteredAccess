@@ -229,9 +229,12 @@ do
     local heard,language='', 'en'
     scanner.say=function(text)heard=text end
     scanner.language=function()return language end
+    local previous_area=sources.area
+    local blackwell=require('scanner.blackwell')
     local location='E1_5B_Garden_LD'
     sources.collect=function()
-        sources.room=location
+        sources.room=location=='E3_2A_Reception' and blackwell.office or location
+        sources.area=blackwell.area(sources.room,position)
         return {{id='swing',label='Swing',pos=position}}
     end
     scanner.command('next')
@@ -256,6 +259,7 @@ do
         for _,key in ipairs(names) do
             local text=require(catalogue)[key]
             check(settings[key]==text,'shared setting matches authored room '..key)
+            position.Y=key=='E3_2A_Reception' and -2518 or -1898
             location=key;scanner.command('next')
             check(not heard:find(text,1,true),'cycling omits setting '..key)
             scanner.command('describe')
@@ -264,6 +268,19 @@ do
             check(not heard:find(text,1,true),'later Home keeps only object '..key)
         end
     end
+    location=blackwell.office
+    for _,y in ipairs({-2518,-1898,-2119}) do
+        position.Y=y
+        scanner.command('describe')
+        local reception=heard:find(settings.E3_2A_Reception,1,true)~=nil
+        local office=heard:find(settings[blackwell.office],1,true)~=nil
+        check(reception==(y < -2000) and office~=reception,'Home follows office doorway at '..y)
+    end
+    local desk={id='PersistentLevel.LiSInteractionActor_Desk_3',sublevel=blackwell.office}
+    local detail=require('descriptions.world_looks').describe(desk,player)
+    check(detail and detail:find('reception desk',1,true),'desk search describes reception')
+    position.Y=0
+    sources.area=previous_area
     location='E2_2A_Diner_LD';language='fr';scanner.command('describe')
     check(not heard:find(settings[location],1,true),'Episode 2 setting respects language')
     language='en';scanner.command('describe')
@@ -319,6 +336,42 @@ for i=n+1,#events do check(events[i][1]~='say','expired scene cannot replay over
 check(not r:repeat_owned({}),'unrelated speech ownership unchanged')
 -- Execute the actual registered game-thread callback, including its catch path.
 local file=assert(io.open('src/main.lua','rb'));local main=file:read('*a');file:close()
+-- Replay the actual room announcement block with positions from the break-in.
+do
+    local first=assert(main:find('room_tick=room_tick+1',1,true))
+    local last=assert(main:find('-- Pool guard',first,true))
+    local b=require('scanner.blackwell')
+    local settings=require('descriptions.rooms')
+    local src={room=b.office,collect=function()end}
+    local heard,quiet={},true
+    local env=setmetatable({
+        room_tick=0,game_language='en',playable=function()return true end,
+        scene_descriptions={},cutscenes={},choices={options=function()end},
+        l10n={text=function(key)return key end},log=function()end,
+        say=function(line)heard[#heard+1]=line end,
+        require=function(name)
+            if name=='scanner.sources' then return src end
+            if name=='dialogue.playback' then return {quiet=function()return quiet end} end
+            return require(name)
+        end,
+    },{__index=_G})
+    local step=assert(load(main:sub(first,last-1),'room announcement','t',env))
+    local function read(y)
+        src.area=b.area(src.room,{Y=y})
+        for i=1,4 do step() end
+    end
+    read(-2119);read(-2518)
+    check(#heard==1 and heard[1]==settings.E3_2A_Reception,'automatic reception setting outside office')
+    quiet=false
+    read(-1898);read(-1898)
+    check(#heard==1,'office setting waits for quiet')
+    read(-2119)
+    quiet=true
+    read(-2119)
+    check(heard[#heard]~=settings[b.office],'pending office setting discarded on exit')
+    read(-1898);read(-1898);read(-1898)
+    check(heard[#heard]==settings[b.office] and heard[#heard-1]~=settings[b.office],'office setting on stable entry only')
+end
 local start=assert(main:find('local beat=0',1,true));local finish=assert(main:find('-- Development test session',start,true))
 local callback,ticks,cancels,errors=nil,0,0,{}
 local function noop()end

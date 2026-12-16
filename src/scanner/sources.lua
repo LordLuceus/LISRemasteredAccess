@@ -740,31 +740,61 @@ function M.by_room(controller,out,p)
     end
     -- Floor under Max and 50 cm out in four directions; a new room needs a
     -- majority of them.
+    local blackwell=require("scanner.blackwell")
+    for _,e in ipairs(out) do blackwell.prepare(e) end
     local room=M.standing_room(controller,p,M.room)
     local how="floor"
     if not room then room=rooms.current(out,p);how="objects" end
-    for _,e in ipairs(out) do if e.door_like and e.kind=="interaction" then e.joins=joins_of(controller,e) end end
+    for _,e in ipairs(out) do
+        if e.door_like and e.kind=="interaction" then e.joins=joins_of(controller,e) end
+    end
+    -- From the side corridor the shortest native route cuts the corner
+    -- at the reception wall. Line up in the main hall before turning in.
+    if room=="E3_2A_Corridor_LD" and p.X>180 and p.Y>-3000 then
+        for _,e in ipairs(out) do
+            if e.sublevel==blackwell.office and e.pos and e.pos.Y < -2000 then
+                e.reception_approach=true
+            end
+        end
+    end
     if room~=M.room then M.room=room;M.report("scanner_room="..tostring(room).." by="..how) end
     -- Totals for the "N in all" hint: everything here, before the filter.
+    M.area=blackwell.area(room,p)
     M.total=#out
     -- Room filter switched off by the player (F4): everything, as before rooms.
-    if not M.ROOM_FILTER then M.filtered=false;return out end
+    local function clear(a,b)
+        return require("nav.clearance").checked_segment(controller,controller.Pawn,a,b)
+    end
+    if not M.ROOM_FILTER then
+        M.filtered=false
+        if M.area then blackwell.distances(out,room,M.area,p,clear) end
+        return out
+    end
     M.filtered=true
     local kept=rooms.filter(out,room)
     -- Ways into neighbouring rooms reached through an open doorway.
-    if room and how=="floor" then
+    if M.area then
+        kept=blackwell.filter(kept,room,M.area,clear,M.text)
+    end
+    if room and how=="floor" and room~=blackwell.pool and M.area~="principal" then
         for _,w in ipairs(ways_from(controller,out,room,p)) do
             local name=rooms.room_name(w.room)
             local target=M.way_target(out,w.room,p)
-            kept[#kept+1]={id="way:"..w.room,label=M.text("room_way",{name=rooms.way_name(name)}),
+            local destination=rooms.way_name(name)
+            if room=="E3_2A_Corridor_LD" and w.room==blackwell.office then
+                destination=M.text("blackwell_reception")
+            end
+            kept[#kept+1]={id="way:"..w.room,label=M.text("room_way",{name=destination}),
                 pos=target and target.pos or w.pos,stand=target and (target.stand or target.pos) or w.pos,
                 kind="goal",way_target=target,way_via=w.via,way_avoid=w.avoid,way_room=w.room,way_from=room}
         end
     end
     -- When the room changes, which objects of that room were dropped and why
     -- (3 Nov: the bathroom mirror was missing and no log said why).
-    if M.room_logged~=room then
-        M.room_logged=room
+    local logged=M.area or room
+    if M.room_logged~=logged then
+        M.room_logged=logged
+        if M.area then M.report("scanner_area="..M.area) end
         local shown={};for _,e in ipairs(kept) do shown[e]=true end
         local hidden=0
         for _,e in ipairs(out) do if not shown[e] and e.sublevel==room then hidden=hidden+1;M.report("scanner_room_hidden "..tostring(e.label).." joins="..tostring(e.joins~=nil)) end end
@@ -779,7 +809,11 @@ function M.collect(controller)
     local p=nil;pcall(function()p=point(controller.Pawn:K2_GetActorLocation())end)
     if p then out=M.by_room(controller,out,p) end
     -- Episode 3 principal's office: walk through the door to its other side.
-    do local ok,e=pcall(require("scenes.principal_office").entry,controller);if ok and e then out[#out+1]=e elseif not ok then report_once("office","scanner_source office_error="..tostring(e)) end end
+    do
+        local ok,e=pcall(require("scenes.principal_office").entry,controller,out)
+        if ok and e then out[#out+1]=e
+        elseif not ok then report_once("office","scanner_source office_error="..tostring(e)) end
+    end
     -- Episode 3 pool: the way to the hall and the hiding spot behind the lockers.
     do local ok,list=pcall(require("scenes.pool_guard").entries,controller);if ok then for _,e in ipairs(list) do out[#out+1]=e end else report_once("pool_guard","scanner_source pool_guard_error="..tostring(list)) end end
     local aok,aiming=pcall(require("scenes.junkyard_shooting").aiming,controller)

@@ -20,6 +20,7 @@ M.text=function(key,p)return key end
 -- is at least this much nearer (cm) than Max is now.
 M.CLOSEST_GAIN=200
 M.ZONE_MARGIN=150 -- cm inside an object's interaction radius
+M.NATIVE_STALL_RETRIES=1 -- retain a useful native retry, not repeated failed corridors
 -- Movement input (WASD, arrows, left stick) cancels a walk. Supplied by the
 -- caller; returns true while the player is moving Max by hand.
 M.moving=function()return false end
@@ -46,10 +47,28 @@ local function in_room(controller,pawn,entry,position)
         local sources=require("scanner.sources")
         return sources.standing_room(controller,position or pawn:K2_GetActorLocation(),sources.room or entry.way_from)
     end)
+    if ok and room==entry.way_room and entry.way_area then
+        local area=require("scanner.blackwell").area(room,position or pawn:K2_GetActorLocation())
+        return area==entry.way_area,area
+    end
     return ok and room==entry.way_room,room
 end
 local function room_outcome(outcome,controller,pawn,entry,result)
     if outcome.say~="walk_arrived" then return end
+    if entry.office_door and not require("scenes.principal_office").arrived(feet(pawn),entry.office_door,entry.office_side) then
+        outcome.say="walk_blocked";outcome.params={name=entry.name}
+        return
+    end
+    if entry.extent then
+        local ok,inside=pcall(function()return doors.inside(feet(pawn),entry,0)end)
+        if not ok or not inside then
+            emit("volume_arrival_outside target="..tostring(entry.name))
+            local takeover=result=="cinematic_movement_track" or result=="input_ignored" or result=="paused"
+            outcome.say=takeover and "walk_interrupted" or "walk_no_route"
+            outcome.params={name=entry.name}
+            return
+        end
+    end
     local inside,room=in_room(controller,pawn,entry)
     if not inside then
         emit("way_arrival_not_in_room expected="..entry.way_room.." actual="..tostring(room))
@@ -92,11 +111,17 @@ local function chain_after(entry,result,controller)
     return nil
 end
 M.pending_guide=function()local g=guide_chain;guide_chain=nil;return g end
--- Where the level's navigation mesh does not cover the ground (or has no route
--- across it), plan on our own grid (nav/grid.lua via nav/offmesh.lua) and
--- steer Max through it. Planning is spread over frames; if it takes longer than
--- a second the player hears that a way is being looked for.
-local function start_offmesh(controller,pawn,entry,target,why,quiet)
+-- Continue only after a confirmed area arrival. Cancellation or a scene
+-- taking control must not start another leg.
+local function continue_blackwell(controller,entry,outcome,result)
+    if entry and entry.blackwell_next and outcome.say=="walk_arrived"
+        and (result=="arrived" or result=="arrived_test_region" or result=="stalled") then
+        emit("blackwell_crossed area="..(entry.way_area or "hall").." target="..entry.name)
+        M.start(controller,entry.blackwell_next,true)
+        return true
+    end
+end
+local function start_offmesh(controller,pawn,entry,target,why,quiet,recovery_guard)
     offmesh.moving=M.moving
     offmesh.log=function(line)M.log("autowalk "..line)end
     local from=feet(pawn)
@@ -119,11 +144,25 @@ local function start_offmesh(controller,pawn,entry,target,why,quiet)
     local reach=entry.reach or (entry.stand and 60 or 150)
     if entry.zone and entry.zone-M.ZONE_MARGIN>reach then reach=entry.zone-M.ZONE_MARGIN;emit(string.format("offmesh_zone reach=%.0f",reach)) end
     local accept=nil
-    if entry.way_room then
+    if entry.extent then
+        -- Occupying the native prompt region is the goal, not reaching an
+        -- arbitrary centre/overshoot point beyond the available floor.
+        target=point(entry.stand or entry.pos)
+        reach=math.sqrt(entry.extent.X^2+entry.extent.Y^2)
+        accept=function(p)return doors.inside(p,entry,0)end
+    elseif entry.classroom_door then
+        local blackwell=require("scanner.blackwell")
+        accept=function(p)return blackwell.at_classroom_door(p,entry.pos) end
+    elseif entry.way_room then
         local height=pawn.CapsuleComponent:GetScaledCapsuleHalfHeight()
         accept=function(p)return in_room(controller,pawn,entry,{X=p.X,Y=p.Y,Z=p.Z+height}) end
     end
-    local p=offmesh.planner(controller,pawn,from,target,reach,corridor,accept)
+    local hint
+    if why=="native_stalled" then
+        local ok,points=pcall(offmesh.native_hint,controller,pawn,from,target)
+        if ok then hint=points end
+    end
+    local p=offmesh.planner(controller,pawn,from,target,reach,corridor,accept,hint)
     local s={controller=controller,pawn=pawn,offmesh=true,planning=true,armed=not M.moving()}
     M.active=s
     local t0,told=os.clock(),false
@@ -133,15 +172,31 @@ local function start_offmesh(controller,pawn,entry,target,why,quiet)
         local moving=M.moving()
         if not s.armed then s.armed=not moving
         elseif moving then CancelDelayedAction(handle);M.active=nil;speak("walk_stopped");return end
-        local ok,st=pcall(function()return p:step(20)end)
+        if recovery_guard then
+            local allowed=recovery_guard()
+            if not allowed then CancelDelayedAction(handle);M.active=nil;speak("walk_interrupted");return end
+        end
+        -- Batch cheap expansions, yielding when traces are expensive.
+        local ok,st=pcall(function()
+            local deadline=os.clock()+0.003
+            for _=1,6 do
+                local state=p:step(20)
+                if state~="running" or os.clock()>=deadline then return state end
+            end
+            return "running"
+        end)
         if not ok then CancelDelayedAction(handle);emit("offmesh_plan_error="..tostring(st));M.active=nil;speak("walk_no_route",{name=entry.name});return end
         if st=="running" then
             if not told and os.clock()-t0>1 then told=true;speak("walk_finding",{name=entry.name}) end
             return
         end
         CancelDelayedAction(handle)
-        emit(string.format("offmesh_plan result=%s reason=%s samples=%d retried=%s waypoints=%d secs=%.2f",st,tostring(p.reason),p.g.samples+(p.first and p.first.samples or 0),tostring(p.retried),p.waypoints and #p.waypoints or 0,os.clock()-t0))
+        emit(string.format("offmesh_plan result=%s reason=%s samples=%d retried=%s waypoints=%d secs=%.2f",st,tostring(p.reason),p.g.samples+(p.first and p.first.samples or 0)+(p.hint_samples or 0),tostring(p.retried),p.waypoints and #p.waypoints or 0,os.clock()-t0))
         if st~="found" then
+            if p.trace_error then
+                emit("offmesh_trace_error="..tostring(p.trace_error):gsub("[\r\n]"," "):sub(1,480))
+                M.active=nil;speak("walk_failed",{name=entry.name});return
+            end
             pcall(function()
                 for _,line in ipairs(p.reports or {}) do emit("first_"..line) end
                 for _,line in ipairs(p.g:report(100)) do emit(line) end
@@ -206,6 +261,7 @@ local function start_offmesh(controller,pawn,entry,target,why,quiet)
             local outcome=w:leg_result(result,remaining)
             room_outcome(outcome,controller,pawn,entry,result)
             emit("leg_end result="..result.." leg=offmesh")
+            if continue_blackwell(controller,entry,outcome,result) then return end
             if entry.kind=="guide" and result~="arrived_test_region" and result~="arrived" and result~="cancelled" then
                 local key,params=M.stalled_guide(entry,result)
                 if key then speak(key,params);return end
@@ -238,6 +294,13 @@ function M.cancel()
     follow.stop("cancelled")
     return true
 end
+local function pool_walk(entry)
+    if not entry then return false end
+    local level=require("scanner.blackwell").pool
+    return (entry.way_area and entry.way_room==level)
+        or (entry.kind=="interaction" and entry.sublevel==level)
+end
+
 local function start_leg(s)
     local leg=s.walk:next_leg()
     if not leg then return end
@@ -251,11 +314,72 @@ local function start_leg(s)
         if not good or not pts then M.active=nil;speak("walk_no_route",{name=s.walk.target});return end
     end
     last_result,last_remaining=nil,nil
-    follow.start(s.controller,s.pawn,goal,emit,false)
+    follow.start(s.controller,s.pawn,goal,emit,false,pool_walk(s.entry) and 2 or nil)
     if not follow.active then
         -- The follower refused (it logs why); report it plainly.
         M.active=nil;speak("walk_not_now")
     end
+end
+-- The timed office crossing cannot afford the normal sequence of native
+-- stalls. Drive the short checked path with the cancellable grid follower.
+local function cross_office(controller,pawn,entry)
+    local office=require("scenes.principal_office")
+    local fresh=office.entry(controller)
+    if not fresh or fresh.office_side~=entry.office_side then
+        speak("walk_not_now");return false
+    end
+    local door=fresh.office_door
+    local clearance=require("nav.clearance")
+    local function clear(a,b)return clearance.checked_segment(controller,pawn,a,b) end
+    local function rewinding()return require("rewind.policy").rewinding(require("rewind.native").sample()) end
+    if rewinding() then speak("walk_not_now");return false end
+    local from=feet(pawn)
+    local points,side=office.crossing(from,door,clear)
+    if side=="approach" and entry.office_side=="inside" then
+        local landing=office.recovery(from,door,clear,function(x,y)
+            return clearance.ground(controller,pawn,x,y,60)
+        end)
+        if landing then
+            local ok,moved=pcall(function()
+                local r=pawn:K2_GetActorRotation()
+                local height=pawn.CapsuleComponent:GetScaledCapsuleHalfHeight()
+                controller:StopMovement()
+                return pawn:K2_TeleportTo({X=landing.X,Y=landing.Y,Z=landing.Z+height},
+                    {Pitch=r.Pitch,Yaw=r.Yaw,Roll=r.Roll})
+            end)
+            local actual=feet(pawn)
+            emit(string.format("office_unstick moved=%s at=%.0f,%.0f,%.0f",tostring(ok and moved),actual.X,actual.Y,actual.Z))
+            if not ok or not moved or office.side(actual,door)~="outside" then
+                speak("walk_blocked",{name=entry.name});return false
+            end
+            points,side=office.crossing(actual,door,clear)
+        end
+    end
+    if not points then
+        emit("office_crossing refused="..tostring(side))
+        if side=="approach" then return nil end
+        speak("walk_blocked",{name=entry.name});return false
+    end
+    local s={controller=controller,pawn=pawn,entry=entry,offmesh=true}
+    M.active=s
+    offmesh.moving=M.moving
+    offmesh.log=emit
+    local function arrived(p)return office.arrived(p,door,side) end
+    emit("office_crossing start side="..side.." points="..#points)
+    speak("walk_start",{name=entry.name})
+    offmesh.walk(controller,pawn,points,function(result)
+        if M.active~=s then return end
+        M.active=nil
+        local success=result=="arrived_test_region" and arrived(feet(pawn))
+        emit("office_crossing end="..result.." verified="..tostring(success))
+        if success then speak("walk_arrived",{name=entry.name})
+        elseif result=="cancelled" then speak("walk_stopped")
+        elseif result=="stalled" or result=="blocked" then speak("walk_blocked",{name=entry.name})
+        else speak("walk_interrupted") end
+    end,arrived,function(p,w)
+        return not rewinding() and clear(p,w)==true
+    end)
+    return true
 end
 -- Starts walking to an entry {name,stand,pos}. Returns false when refused.
 function M.start(controller,entry,quiet)
@@ -298,6 +422,10 @@ function M.start(controller,entry,quiet)
     local pawn=controller.Pawn
     local ready,reason=follow.ready(controller,pawn)
     if not ready then speak(plan.refusal(reason));emit("refused reason="..tostring(reason));return false end
+    if entry.id=="principal_door_other_side" and entry.office_door then
+        local started=cross_office(controller,pawn,entry)
+        if started~=nil then return started end
+    end
     -- Already within reach of the object (the game lists it as actionable):
     -- there is nothing to walk to. 29 Oct (Episode 3 dorm): next to objects
     -- against walls the route search ran and was cancelled, or failed, while
@@ -306,7 +434,18 @@ function M.start(controller,entry,quiet)
         local rok,near=pcall(M.in_reach,controller,entry)
         if rok and near==true and in_room(controller,pawn,entry) then emit("start target="..entry.name.." already_in_reach");speak("walk_in_reach",{name=entry.name});return false end
     end
-    local sok,start=route.project(controller,feet(pawn))
+    local start_feet=feet(pawn)
+    if entry.id=="pool_hall_way" and not entry.sublevel then
+        entry=require("scanner.blackwell").hall_route(entry,start_feet,function(a,b)
+            return require("nav.clearance").checked_segment(controller,pawn,a,b)
+        end)
+    end
+    if entry.pool_path or entry.reception_approach then entry=require("scanner.blackwell").walk_chain(entry) end
+    if entry.extent and doors.inside(start_feet,entry,0) then
+        emit("start target="..entry.name.." already_in_volume")
+        speak("walk_in_reach",{name=entry.name});return false
+    end
+    local sok,start=route.project(controller,start_feet)
     local target=entry.stand or entry.pos
     -- Pass-through goals: aim `through` cm beyond the centre, along the line
     -- from Max to it, so she crosses the trigger instead of stopping in it.
@@ -321,7 +460,7 @@ function M.start(controller,entry,quiet)
     -- Direct route, or a detour around a closed door; false means no route.
     -- An exit only needs Max inside its volume: a partial route that ends in it will do.
     local accept=nil
-    if entry.kind=="exit" and entry.extent then accept=function(p)return doors.inside(p,entry,20) end end
+    if entry.extent then accept=function(p)return doors.inside(p,entry,20) end end
     local ok,legs,way_survey
     if entry.way_via then
         local good,pts,survey=pcall(doors.approach,controller,pawn,start,entry.way_via,emit,nil,entry.way_avoid)
@@ -332,14 +471,14 @@ function M.start(controller,entry,quiet)
     else
         ok,legs=pcall(doors.plan,controller,pawn,start,goal,emit,accept)
     end
-    if not ok then emit("plan_error="..tostring(legs));legs=nil end
-    if legs==false then return start_offmesh(controller,pawn,entry,target,"no_navmesh_route",quiet) end
+    if not ok then emit("plan_error="..tostring(legs));legs=false end
+    if legs==false then return start_offmesh(controller,pawn,entry,target,"native_plan_rejected",quiet) end
     local list={}
     if legs then for _,l in ipairs(legs) do list[#list+1]={X=l[1],Y=l[2],Z=l[3]} end
     else list={goal} end
     -- Movement already held when the walk starts must be released first, so
     -- it is never mistaken for a cancel.
-    M.active={controller=controller,pawn=pawn,entry=entry,walk=plan.new(entry.name,list,entry.through and entry.through+plan.NEAR or nil),armed=not M.moving(),way_survey=way_survey}
+    M.active={controller=controller,pawn=pawn,entry=entry,target=point(target),native_from=point(start_feet),walk=plan.new(entry.name,list,entry.through and entry.through+plan.NEAR or nil),armed=not M.moving(),way_survey=way_survey}
     emit("start target="..entry.name.." legs="..#list)
     if quiet~=true then speak(#list>1 and "walk_start_detour" or "walk_start",{name=entry.name}) end
     start_leg(M.active)
@@ -363,13 +502,23 @@ function M.tick()
         if rok and near==true and in_room(s.controller,s.pawn,s.entry) then follow.stop("arrived") end
     end
     follow.tick()
+    -- Native movement often stops 40 cm short of an area waypoint.
+    -- Apply the existing final stall tolerance only inside that area.
+    if s and follow.active and s.entry and s.entry.way_area and s.walk.index==#s.walk.legs then
+        local goal=s.walk.legs[s.walk.index]
+        local here=feet(s.pawn)
+        if (here.X-goal.X)^2+(here.Y-goal.Y)^2<=plan.STALL_ARRIVED^2
+            and math.abs(here.Z-goal.Z)<=40 and in_room(s.controller,s.pawn,s.entry) then
+            follow.stop("arrived")
+        end
+    end
     if not s or follow.active then return end
     local result=last_result or "observation_error";last_result=nil
     -- An exit walk that stops anywhere inside the exit's volume has arrived:
     -- its prompt is available there (3 Nov: "Leave Chloe's House" stalled every
     -- time 2.5 m short of the volume's centre, against a blocking volume by the
     -- door, while already inside the volume; the player then took the prompt).
-    if result=="stalled" and s.entry and s.entry.kind=="exit" and s.entry.extent and s.walk.index>=#s.walk.legs then
+    if result=="stalled" and s.entry and s.entry.extent and s.walk.index>=#s.walk.legs then
         local here=nil;pcall(function()here=feet(s.pawn)end)
         if here and doors.inside(here,s.entry,0) then
             emit(string.format("exit_stall_inside at=%.0f,%.0f",here.X,here.Y))
@@ -381,13 +530,25 @@ function M.tick()
     emit("leg_end result="..result.." leg="..s.walk.index)
     if outcome.continue then start_leg(s);return end
     M.active=nil
+    if continue_blackwell(s.controller,s.entry,outcome,result) then return end
     -- Stalled short of the point: plan again from here while it helps.
     if outcome.say=="walk_blocked" and s.entry then
         local here=nil;pcall(function()local v=s.pawn:K2_GetActorLocation();here={X=v.X,Y=v.Y}end)
         local moved=nil
-        if here and s.stall_at then moved=math.sqrt((here.X-s.stall_at.X)^2+(here.Y-s.stall_at.Y)^2) end
+        local constrained=s.entry.way_via or s.entry.kind=="guide"
+        local origin=s.stall_at or (not constrained and s.native_from)
+        if here and origin then moved=math.sqrt((here.X-origin.X)^2+(here.Y-origin.Y)^2) end
         local tries=s.stall_tries or 0
-        if here and plan.retry_stall(moved,tries) then
+        -- Several pool bends can each stop the native follower. One
+        -- additional attempt is useful only after gaining 30 cm
+        -- toward the same waypoint. A repeated collision gets no extra try.
+        local pool=pool_walk(s.entry)
+        local pool_progress=pool and tries==1 and s.stall_remaining and last_remaining
+            and s.stall_remaining-last_remaining>=30
+        -- The turn from the showers to Brooke's locker moves Max just
+        -- 38 cm before the first stop. Replanning there clears the bend.
+        if here and (constrained or tries<M.NATIVE_STALL_RETRIES or pool_progress)
+            and plan.retry_stall(moved,tries,pool and 30 or nil) then
             emit(string.format("stall_retry try=%d moved=%s remaining=%.0f",tries+1,moved and string.format("%.0f",moved) or "first",last_remaining or -1))
             local entry,controller=s.entry,s.controller
             if entry.way_via then
@@ -397,11 +558,33 @@ function M.tick()
                 entry=copy
             end
             speak("walk_retry",{name=s.walk.target})
+            local prior_remaining=last_remaining
             if M.start(controller,entry,true) and M.active then
+                M.active.stall_remaining=prior_remaining
                 M.active.stall_tries=tries+1;M.active.stall_at=here
             end
             -- Started: the new walk reports its own end. Refused: M.start
             -- already said why. Either way, nothing more to say here.
+            return
+        end
+        -- A native path can be complete but physically unusable. Ordinary
+        -- walks get one collision-grid recovery, from the actual stopped feet.
+        -- Prescribed entrances and guide sequences retain their own constraints.
+        -- A failed grid walk is terminal: it cannot recurse into native retries.
+        if here and not constrained then
+            local function recovery_guard()
+                local ok,ready=pcall(function()
+                    return s.controller:IsValid() and s.pawn:IsValid()
+                        and s.controller.Pawn:IsValid()
+                        and s.controller.Pawn:GetAddress()==s.pawn:GetAddress()
+                        and follow.ready(s.controller,s.pawn)
+                end)
+                return ok and ready==true
+            end
+            if not recovery_guard() then speak("walk_interrupted");return end
+            emit("stall_recovery=collision_grid tries="..tries)
+            start_offmesh(s.controller,s.pawn,s.entry,s.target or s.entry.stand or s.entry.pos,
+                "native_stalled",false,recovery_guard)
             return
         end
     end

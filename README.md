@@ -184,8 +184,19 @@ there are in all when the filter is hiding some ("21 in all; F4 shows
 them."). F4 (or hold the left stick and click the right stick) switches the
 filter off and lists everything nearby; press it again to switch it back on. When you cross into another room the
 mod says its name ("Corridor.", "Max's room."). Doors are named for the room
-they lead to ("Science room door"). Places built as one open space, such as the
-pool, the junkyard and the campus, are listed whole.
+they lead to ("Science room door"). The junkyard and campus are listed whole.
+
+In Episode 3, the scanner and room descriptions distinguish reception from
+the principal's office.
+At the pool it distinguishes the lobby, both locker rooms, their showers,
+the control room and the deck. Select a "Way to" entry to change areas.
+The hall and hiding cues remain available when the scene calls for them.
+These boundaries are estimates from recorded walks. F4 still exposes the
+full list if an object appears on the wrong side of a wall. With filtering
+off, the scanner estimates walking distance via known connections between
+these areas. Selecting a pool object across rooms follows the same area
+entrances automatically. Direction still points at the object. Where no connection is
+known it gives the usual straight-line distance.
 
 ### Autowalk
 
@@ -193,9 +204,11 @@ Shift+Home (or D-pad down) walks Max to the selected object, using the game's ow
 paths and the spot the game expects you to stand at. If the direct way crosses a
 closed door, it goes around through an open one and tells you so. It says when it
 starts and when you arrive. Moving yourself (W, A, S, D, the arrow keys or the
-left stick) or pressing Shift+Home again stops it. If it catches on a corner it
-says "Trying again." and carries on; only when Max can't make progress does it
-stop and say something is blocking the way. It also stops if the game takes
+left stick) or pressing Shift+Home again stops it. If an ordinary walk stalls after making progress, Max retries once.
+In the pool, a second retry is possible if the first brought her at least
+30 cm closer to the current waypoint. If she stays stuck, the mod searches
+for a route using collision checks.
+The cliff guide and prescribed doorway paths keep their own retry rules. It also stops if the game takes
 over, and tells you so.
 
 Walking to an object stops once you are close enough to use it, which for
@@ -203,6 +216,10 @@ some objects is a long way off: the truck in the diner parking lot can be
 photographed from over 20 metres away, so that is where autowalk takes you.
 If even that can't be reached, autowalk says "No way to" the object, takes you
 as close as you can get, and says how many metres away it still is.
+
+The collision search checks the space between steps and tries a finer
+grid at narrow gaps. It can still fail when a path is closed, the search
+reaches its limit, or the game cannot confirm clearance.
 
 Some places have no walking paths from the game, such as most of the
 Dormitories lawn. There the mod works out its own way around obstacles, which
@@ -252,18 +269,27 @@ mod does not say which one works.
 
 ### The principal's office (Episode 3)
 
-After Chloe blows the office door, select "Other side of the principal's door"
-in the scanner and autowalk: Max walks through the doorway. After you rewind,
-the mod says "You can unlock the door now." when the door can be opened from
-the inside; face the door with the scanner and F if its prompt does not come
-up. Do not use the "other side" entry after the rewind: the door is closed
-again.
+When control returns after Chloe opens the doorway, press Page Down (D-pad
+right) for "Other side of the principal's door", then Shift+Home (D-pad
+down) to walk through. The crossing gets priority while the opening is clear.
+Wait for the arrival announcement before rewinding. The walk checks that Max
+has cleared the doorway. A closed door stops the walk.
+
+If Max is pinned against the displaced door beside the desk, starting this
+walk can reposition her a short distance within reception. The mod checks
+for clear floor and a walkable path first. Max still walks through the opening.
+
+Rewind as soon as you hear the arrival announcement. Keep rewinding until
+you hear "You can unlock the door now." Press Page Down (D-pad right) for
+"Principal's office door", then F (left-stick click) to face it. Use the
+door's Unlock action from inside.
 
 ### Hiding from the guard at the pool (Episode 3)
 
 After you and Chloe leave the water, the scanner lists "Way to the hall".
-Autowalk there: the mod says "Leave The Swimming Pool" with its key. Take it,
-and the guard comes in and patrols the room.
+Start autowalk once. Max follows the open route through the locker rooms
+to the double doors. When you hear "Leave The Swimming Pool", press the
+announced key to continue.
 
 By default the guard can't see you, so you can walk out once he has gone.
 The mod says so when his patrol starts. This bypass applies to this pool patrol,

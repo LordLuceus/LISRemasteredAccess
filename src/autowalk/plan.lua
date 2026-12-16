@@ -38,9 +38,9 @@ M.RETRY_MOVED=50 -- cm Max must have moved since the previous stall
 -- previous stall (nil on the first stall); tries: retries so far. Progress is
 -- distance MOVED, not distance left: the 3 Nov route wound round, and a stop
 -- only 30 cm "closer" was 107 cm further along it.
-function M.retry_stall(moved,tries)
+function M.retry_stall(moved,tries,min_moved)
     if tries>=M.RETRIES then return false end
-    if moved and moved<M.RETRY_MOVED then return false end
+    if moved and moved<(min_moved or M.RETRY_MOVED) then return false end
     return true
 end
 function M:leg_result(result,remaining)

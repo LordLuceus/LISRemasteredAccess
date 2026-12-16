@@ -9,6 +9,7 @@ return {
     E3_2A_Corridor_LD = "A Vortex Club banner hangs across the dark school hallway. The office and classrooms open off the hall.",
     E3_2A_ArtClass_LD = "Moonlight falls through the tall windows across the worktables. Photographs cover the display boards in Jefferson's classroom.",
     E3_2A_SciClass_LD = "Lab benches fill the science classroom. An aquarium sits on a counter along the wall, and a model skeleton stands by the door.",
+    E3_2A_Reception = "Chairs line one wall of reception. Beside the filing cabinets, a sign on the door reads Principal, Ray Wells.",
     E3_2A_PrinOffice_LD = "Bookcases and filing cabinets line the principal's office. A high-backed leather chair stands behind the desk.",
     E3_3A_SwimPool_LD = "At Blackwell's pool, a trophy case and a vending machine stand in the entrance hall. Locker rooms lead through to the pool deck.",
     E3_5A_ChloeRoom_LD = "An American flag covers the bedroom window. A collage of pictures fills the wall beside Chloe's bed. A sliding wooden door covers the closet.",

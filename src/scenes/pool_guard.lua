@@ -50,8 +50,11 @@ M.HAND_SOCKETS={"Torch","TorchSocket","Lamp","Flashlight","hand_r","RightHand","
 -- brings the guard. The prompt is the entrance volume's own (DNEVolume_3,
 -- 123,-763, half-size 76x57): Max must be INSIDE it. The previous target, 90
 -- cm short of its centre, stopped her 35 cm outside and nothing happened.
-M.ENTRANCE={X=123,Y=-763,Z=0}
-M.ENTRANCE_THROUGH=100       -- aim past the centre so she crosses into the volume
+M.ENTRANCE={X=122.60132,Y=-763,Z=0}
+-- Authored Leave activation region (DNEVolume_3 / Model_38). The old 100 cm
+-- overshoot excluded reachable floor inside the actual prompt area.
+M.ENTRANCE_VOLUME={X=122.60132,Y=-763,Z=101.5}
+M.ENTRANCE_EXTENT={X=76.00696,Y=57,Z=101.5}
 M.WAY_OUT={X=-386,Y=-2317,Z=4}
 M.WAY_OUT_THROUGH=120
 M.STEALTH_FACT="E3_3A_SwimPool_LD_StealthOn"
@@ -376,7 +379,8 @@ function M.entries(controller)
     local stealth=false;pcall(function()stealth=controller:IsFactActive(FName(M.STEALTH_FACT))==true end)
     if not stealth then
         local h={X=M.ENTRANCE.X,Y=M.ENTRANCE.Y,Z=M.ENTRANCE.Z}
-        out[#out+1]={id="pool_hall_way",label=M.text("pool_hall_way"),pos=h,stand=h,kind="goal",through=M.ENTRANCE_THROUGH}
+        out[#out+1]={id="pool_hall_way",label=M.text("pool_hall_way"),pos={X=M.ENTRANCE_VOLUME.X,Y=M.ENTRANCE_VOLUME.Y,Z=M.ENTRANCE_VOLUME.Z},stand=h,
+            extent={X=M.ENTRANCE_EXTENT.X,Y=M.ENTRANCE_EXTENT.Y,Z=M.ENTRANCE_EXTENT.Z},kind="goal"}
         -- After the patrol (stealth off again) the south passage is the way out;
         -- before it, the same passage only plays "wrong way".
         if patrol_done then

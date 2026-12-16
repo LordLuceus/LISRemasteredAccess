@@ -27,7 +27,11 @@ end
 function M.describe(entry,index,count,player,yaw)
     local parts={entry.name}
     local d=M.metres(L.ground(entry.pos,player))
-    parts[#parts+1]=d=="1" and M.text("scanner_distance_one") or M.text("scanner_distance",{value=d})
+    if entry.walk_distance then
+        parts[#parts+1]=M.text("blackwell_walk_distance",{value=M.metres(entry.walk_distance)})
+    else
+        parts[#parts+1]=d=="1" and M.text("scanner_distance_one") or M.text("scanner_distance",{value=d})
+    end
     parts[#parts+1]=M.text("dir_"..L.direction(player,yaw,entry.pos))
     local h,m=L.height(player,entry.pos)
     if h then parts[#parts+1]=M.text(h=="up" and "scanner_up" or "scanner_down",{value=M.metres(m*100)}) end

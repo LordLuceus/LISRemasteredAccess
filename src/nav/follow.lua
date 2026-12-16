@@ -46,7 +46,7 @@ function M.stop(reason)
     local ok,err=pcall(function()if owns(s) then s.controller:StopMovement() end end)
     s.emit("follow_end="..reason.." stop_ok="..tostring(ok)..(ok and "" or " error="..tostring(err)))
 end
-function M.start(controller,pawn,goal,emit,diagnose)
+function M.start(controller,pawn,goal,emit,diagnose,stall_seconds)
     if M.active then error("Movement already owned") end
     if not valid(controller.Pawn) or controller.Pawn:GetAddress()~=pawn:GetAddress() then
         emit("follow_refused=controller_pawn_is_not_max actual="..(valid(controller.Pawn) and controller.Pawn:GetFullName() or "none"));return
@@ -87,7 +87,7 @@ function M.start(controller,pawn,goal,emit,diagnose)
     if not info_ok then emit("follow_agent_error="..tostring(info_error)) end
     local now=os.time()
     M.active={controller=controller,pawn=pawn,controller_name=controller:GetFullName(),pawn_name=pawn:GetFullName(),goal=point(goal),
-              emit=emit,game=game,start=now,last_progress=now,last=p,last_report=0,diagnose=diagnose}
+              emit=emit,game=game,start=now,last_progress=now,stall_seconds=stall_seconds,last=p,last_report=0,diagnose=diagnose}
     local limit=math.max(20,math.min(120,math.ceil(horizontal(p,goal)/100*2.5)))
     M.active.limit=limit
     emit(string.format("follow_start goal=%.3f,%.3f,%.3f distance=%.3f timeout_seconds=%d",goal.X,goal.Y,goal.Z,horizontal(p,goal),limit))
@@ -126,7 +126,7 @@ function M.tick()
         if remaining<=arrival.RADIUS and math.abs(p.Z-s.goal.Z)<=arrival.HEIGHT and (s.pawn.CharacterMovement.MovementMode==1 or s.pawn.CharacterMovement.MovementMode==2) then M.stop("arrived_test_region");return end
         if horizontal(p,s.last)>=5 then s.last=p;s.last_progress=now end
         if now-s.start>=(s.limit or 20) then M.stop("timeout");return end
-        if now-s.last_progress>=4 then M.stop("stalled");return end
+        if now-s.last_progress>=(s.stall_seconds or 4) then M.stop("stalled");return end
     end)
     if not ok then s.emit("follow_error="..tostring(err));M.stop("observation_error") end
 end

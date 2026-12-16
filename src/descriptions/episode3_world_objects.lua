@@ -130,7 +130,7 @@ M.fixed = {
         {"LiSInteractionActor_MaxFischerHat_3", {"E3_2A_PrinOffice_MaxFischerHat_Look01_Triggered"},
             "A bright red beret has a flat, round crown."},
         {"LiSInteractionActor_Desk_3", {"E3_2A_PrinOffice_Desk_Look02_Triggered"},
-            "A lamp shines onto the principal's desk. The tall leather chair stands between it and the bookcases."},
+            "A computer monitor, a small potted plant and a telephone sit on the reception desk."},
     },
     E3_3A_SwimPool_LD = {
         {"LiSInteractionActor_FloatingDummy_16", {"E3_3A_SwimPool_FloatingDummy_Look01_Triggered"},

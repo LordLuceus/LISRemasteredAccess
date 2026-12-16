@@ -13,6 +13,14 @@ local function bounds(actor)
     if not ok then ok=pcall(function()actor:GetActorBounds(true,o,e)end) end
     return ok,o,e
 end
+-- Pool leaves rotate into the wall when opened. Survey the passage at
+-- its fixed closed position even when the mesh bounds have swung away.
+function M.pool_threshold(full)
+    if not full:find("E3_3A_SwimPool_LD:PersistentLevel.",1,true) then return nil end
+    local actor=full:match("%.SkeletalMeshActorMAT_(%d+)$")
+    if actor=="5" then return 372,-1344 end
+    if actor=="6" then return -128,-1344 end
+end
 function M.doorways(emit)
     local raw={}
     local actors=FindAllOf("StaticMeshActor") or {}
@@ -66,7 +74,9 @@ function M.doorways(emit)
                 if bok and (e.X>0 or e.Y>0) then
                     doors=doors+1
                     local nx,ny=1,0;if e.X>e.Y then nx,ny=0,1 end
-                    raw[#raw+1]={centre={X=o.X,Y=o.Y,Z=a:K2_GetActorLocation().Z},nx=nx,ny=ny,mesh=mesh,actor=a:GetFName():ToString()}
+                    local x,y=M.pool_threshold(name(a))
+                    if x then nx,ny=1,0 end
+                    raw[#raw+1]={pool_x=x,centre={X=x or o.X,Y=y or o.Y,Z=a:K2_GetActorLocation().Z},nx=nx,ny=ny,mesh=mesh,actor=a:GetFName():ToString()}
                 end
             end
         end
@@ -87,34 +97,10 @@ function M.doorways(emit)
     return list
 end
 local function blockers(controller,pawn,from,to)
-    local capsule=pawn.CapsuleComponent
-    local radius=capsule:GetScaledCapsuleRadius();local half=capsule:GetScaledCapsuleHalfHeight()
-    local step=pawn.CharacterMovement.MaxStepHeight
-    -- Raise the capsule bottom by the step height so thresholds the character
-    -- steps over do not count; the top keeps Max's real height.
-    local h=half-step/2
-    local a={X=from.X,Y=from.Y,Z=from.Z+step+h+1};local b={X=to.X,Y=to.Y,Z=to.Z+step+h+1}
-    local channel=capsule:GetCollisionObjectType()
-    local hits={}
-    StaticFindObject("/Script/Engine.Default__KismetSystemLibrary"):CapsuleTraceMultiForObjects(
-        controller,a,b,radius,h,{0,1,3,4,5},false,{pawn},0,hits,true,{R=1,G=0,B=0,A=1},{R=0,G=1,B=0,A=1},0)
-    local found={}
-    for _,v in ipairs(hits) do
-        local hit=v:get();local c=hit.Component:Get()
-        if valid(c) and capsule:GetCollisionResponseToChannel(c:GetCollisionObjectType())==2 and c:GetCollisionResponseToChannel(channel)==2 then
-            -- Only a door the story can move closes a doorway (the garage
-            -- door in Episode 1 is an animated SkeletalMeshActorMAT the
-            -- navigation mesh treats as open). Static meshes in a doorway were
-            -- there when the navigation mesh was built, so its routes already
-            -- account for them: 29 Oct, Dana's open door (ST_Doors_Interior03,
-            -- a StaticMeshActor) was judged closed and no route was offered.
-            local actor=hit.Actor:Get()
-            local movable=false
-            pcall(function()movable=valid(actor) and not actor:IsA("/Script/Engine.StaticMeshActor") end)
-            if movable then found[#found+1]=name(actor) end
-        end
-    end
-    return found
+    -- Keep Dana's known-open static door exclusion for discovery only. After a
+    -- native walk fails, clearance.checked_segment checks its actual segment,
+    -- including static blockers, rather than treating this survey as clearance.
+    return require("nav.clearance").blockers(controller,pawn,from,to,true)
 end
 function M.survey(controller,pawn,emit)
     local list=M.doorways(emit)
@@ -126,11 +112,33 @@ function M.survey(controller,pawn,emit)
         if not ok1 or not ok2 then
             d.state="unprojected"
         else
-            local b=blockers(controller,pawn,p1,p2)
-            d.state=#b==0 and "open" or "blocked";d.blocker=b[1]
+            local b,reason
+            if d.pool_x then
+                local clearance=require("nav.clearance")
+                local y,why=clearance.pool_lane(d.pool_x,function(a,b)
+                    return clearance.checked_segment(controller,pawn,a,b)
+                end)
+                if y then
+                    b={}
+                    d.sides={{X=s1.X,Y=y,Z=s1.Z},{X=s2.X,Y=y,Z=s2.Z}}
+                    emit("pool_lane x="..d.pool_x.." y="..y)
+                elseif why and why:match("^blocked:") then
+                    b={why:sub(9)}
+                else
+                    reason=why or "unknown"
+                end
+            else
+                b,reason=blockers(controller,pawn,p1,p2)
+            end
+            if not b then
+                d.state="unknown";d.trace_error=reason
+                M.last_trace_error=reason
+            else
+                d.state=#b==0 and "open" or "blocked";d.blocker=b[1]
+            end
         end
-        emit(string.format("doorway=%d state=%s centre=%.0f,%.0f,%.0f normal=%d,%d walls=%s blocker=%s",
-            i,d.state,d.centre.X,d.centre.Y,d.centre.Z,d.nx,d.ny,d.walls,tostring(d.blocker)))
+        emit(string.format("doorway=%d state=%s centre=%.0f,%.0f,%.0f normal=%d,%d walls=%s blocker=%s trace_error=%s",
+            i,d.state,d.centre.X,d.centre.Y,d.centre.Z,d.nx,d.ny,d.walls,tostring(d.blocker),tostring(d.trace_error):gsub("[\r\n]"," "):sub(1,240)))
     end
     return list
 end
@@ -150,7 +158,7 @@ local function crosses(points,d)
     return false
 end
 local function closed_crossing(points,list)
-    for _,d in ipairs(list) do if d.state=="blocked" and crosses(points,d) then return d end end
+    for _,d in ipairs(list) do if (d.state=="blocked" or d.state=="unknown") and crosses(points,d) then return d end end
     return nil
 end
 -- Would a native path (points) cross a doorway the survey found closed?

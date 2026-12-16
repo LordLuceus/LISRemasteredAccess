@@ -4,8 +4,8 @@
 -- instead: cells are sampled lazily through an injected `sample` (the game's
 -- ground trace plus a Max-sized collision check), searched with A*, and the
 -- path is shortened with an injected `clear` (a Max-sized sweep along each kept
--- segment). Budgeted: step() does a bounded number of samples per call, so a
--- search spreads over frames instead of stalling the game.
+-- segment). Budgeted: step() bounds probes and heap pops per call, so even
+-- searches over cached cells spread over frames instead of stalling the game.
 local M={}
 M.__index=M
 local SQRT2=math.sqrt(2)
@@ -33,9 +33,12 @@ end
 
 -- start, target: {X,Y,Z} (start = Max's feet, target = where to end up).
 -- opts: sample(x,y,zref) -> ground z or nil (no ground / Max would not fit);
---   cell (cm, default 50); maxdz (largest height change between neighbours,
+--   weight (heuristic multiplier, default 1); cell (cm, default 50); maxdz (largest height change between neighbours,
 --   default 45); reach (cm: end within this horizontal distance of the target,
---   default 60); reach_dz (default 150); max_samples (default 6000);
+--   default 60); reach_dz (default 150); max_samples (default 12000);
+--   edge(a,b) -> literal true certifies every proposed neighbour transition;
+--   false/nil/other results refuse it. Open cells alone do not certify edges.
+--   Without edge, retain the legacy cell/corner model for pure callers.
 --   radius (cm from start, default 4000); corridor (cm: only cells within this
 --   distance of the straight line start->target, for short guided legs);
 --   corner(a,b) -> true when Max can
@@ -100,15 +103,41 @@ function M:is_goal(i,j,z)
     local x,y=self:pos(i,j)
     return (x-self.target.X)^2+(y-self.target.Y)^2<=self.reach^2 and math.abs(z-self.target.Z)<=self.reach_dz
 end
--- Runs until `budget` new cells have been sampled, or the search ends.
+-- Stop when all possible goals and closer approaches are already
+-- closed or refused. An unsampled cell might still be reachable.
+function M:target_exhausted()
+    local radius=math.max(self.reach,self.best_d)
+    if radius>4*self.cell then return false end
+    local r=math.ceil(radius/self.cell)+1
+    for i=math.floor(self.ti)-r,math.floor(self.ti)+r do
+        for j=math.floor(self.tj)-r,math.floor(self.tj)+r do
+            local x,y=self:pos(i,j)
+            local d2=(x-self.target.X)^2+(y-self.target.Y)^2
+            if d2<=self.reach^2 or d2<self.best_d^2 then
+                local k=i..","..j
+                if not self.closed[k] and self.z[k]~=false then return false end
+            end
+        end
+    end
+    return true
+end
+-- Budget counts probes plus heap pops (including stale/cached entries).
+-- An expansion is atomic: at most 8 cell + 8 edge/corner probes beyond budget.
 -- Returns state: "running", "found" (self.path set) or "failed" (self.reason).
 function M:step(budget)
     if self.state~="running" then return self.state end
     local stop_at=self.samples+(budget or 50)
-    while self.samples<stop_at do
+    local pops=0
+    while self.samples+pops<stop_at do
+        if self.o.edge and self.samples>=(self.next_check or 0) then
+            self.next_check=self.samples+40
+            if self:target_exhausted() then
+                self.state="failed";self.reason="no_path";return self.state
+            end
+        end
         if #self.open==0 then self.state="failed";self.reason="no_path";return self.state end
         if self.samples>=self.max_samples then self.state="failed";self.reason="too_far";return self.state end
-        local n=pop(self.open)
+        local n=pop(self.open);pops=pops+1
         local i,j=n[2],n[3];local k=i..","..j
         if not self.closed[k] then
             self.closed[k]=true
@@ -128,7 +157,7 @@ function M:step(budget)
                     if ok and d[3]>1 then
                         local a=self:ground(i+d[1],j,z);local b=self:ground(i,j+d[2],z)
                         local sides=a and b and math.abs(a-z)<=self.maxdz and math.abs(b-z)<=self.maxdz
-                        if not sides then
+                        if not sides and not self.o.edge then
                             -- A refused side cell need not touch Max's actual path: ask.
                             ok=false
                             if self.o.corner then
@@ -141,8 +170,18 @@ function M:step(budget)
                     if ok then
                         local g=self.g[k]+d[3]
                         if self.g[nk]==nil or g<self.g[nk] then
-                            self.g[nk]=g;self.parent[nk]=k
-                            push(self.open,{g+self:h(ni,nj),ni,nj})
+                            -- Certify cardinal edges too; a thin collider can sit
+                            -- between two perfectly open occupancy samples.
+                            if self.o.edge then
+                                local x0,y0=self:pos(i,j);local x1,y1=self:pos(ni,nj)
+                                self.samples=self.samples+1
+                                ok=self.o.edge({X=x0,Y=y0,Z=z},{X=x1,Y=y1,Z=nz})==true
+                                if not ok then self.why.edge=(self.why.edge or 0)+1 end
+                            end
+                            if ok then
+                                self.g[nk]=g;self.parent[nk]=k
+                                push(self.open,{g+(self.o.weight or 1)*self:h(ni,nj),ni,nj})
+                            end
                         end
                     end
                 end
@@ -187,7 +226,7 @@ function M:report(max_cols)
     local w={};for k,v in pairs(self.why) do w[#w+1]=k.."="..v end;table.sort(w)
     local b={};for k,v in pairs(self.blockers) do b[#b+1]={k,v} end;table.sort(b,function(x,y)return x[2]>y[2] end)
     local bs={};for i=1,math.min(8,#b) do bs[#bs+1]=b[i][1].."="..b[i][2] end
-    out[#out+1]=string.format("grid_report state=%s reason=%s cell=%d reach=%d samples=%d radius=%.0f closest=%.0f step_rejects=%d refused=%s blockers=%s",
+    out[#out+1]=string.format("grid_report state=%s reason=%s cell=%d reach=%.0f samples=%d radius=%.0f closest=%.0f step_rejects=%d refused=%s blockers=%s",
         self.state,tostring(self.reason),self.cell,self.reach,self.samples,self.radius,self.best_d,self.step_rejects,table.concat(w,","),table.concat(bs,","))
     -- Every sampled cell within reach+100 cm of the target: distance, and its
     -- ground height relative to the target, or why it was refused.
@@ -234,15 +273,23 @@ function M:report(max_cols)
 end
 -- Shortens a path: keeps a point only where the straight walk from the last
 -- kept point to the next one is not clear. clear(a,b) -> true when Max can
--- walk straight from a to b. Returns the waypoints after the start.
+-- walk straight from a to b. Returns the waypoints after the start, or
+-- nil, "blocked_segment" if even an unshortened leg cannot be certified.
+-- Never emit the old unchecked adjacent-point fallback after a failed shortcut.
 function M.shorten(path,clear)
-    if #path<=2 then return {path[#path]} end
+    if not path or #path==0 then return nil,"no_path" end
+    if #path==1 then return {path[1]} end
     local out={};local anchor=path[1];local k=2
+    local certified=false
     while k<#path do
-        if clear(anchor,path[k+1]) then k=k+1
-        else out[#out+1]=path[k];anchor=path[k];k=k+1 end
+        if clear(anchor,path[k+1])==true then k=k+1;certified=true
+        else
+            if not certified and clear(anchor,path[k])~=true then return nil,"blocked_segment" end
+            out[#out+1]=path[k];anchor=path[k];k=k+1;certified=false
+        end
     end
-    out[#out+1]=path[#path]
+    if not certified and clear(anchor,path[k])~=true then return nil,"blocked_segment" end
+    out[#out+1]=path[k]
     return out
 end
 -- The search's own path, shortened with its cells plus an injected sweep.
@@ -262,7 +309,8 @@ function M:closest_path()
     pts[1]={X=self.start.X,Y=self.start.Y,Z=self.start.Z}
     return pts
 end
-function M:waypoints(sweep)
-    return M.shorten(self.path,function(a,b)return self:line_open(a,b) and (not sweep or sweep(a,b)) end)
+function M:waypoints(sweep,path)
+    local clear=sweep or self.o.edge
+    return M.shorten(path or self.path,function(a,b)return self:line_open(a,b) and (not clear or clear(a,b)==true) end)
 end
 return M
