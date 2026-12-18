@@ -3144,7 +3144,7 @@ do
     local ok,total=pcall(dofile,'tests/lua/room_way_walk.lua')
     if ok then count=count+total else check('room way object navigation',false,tostring(total))end
 end
-for _,name in ipairs({'hud_fields','investigation_board','office_crossing','blackwell_navigation','routing_grid_regressions','routing_clearance','routing_recovery','routing_corner_follow'}) do
+for _,name in ipairs({'hud_fields','investigation_board','office_crossing','barn_motor','blackwell_navigation','routing_grid_regressions','routing_clearance','routing_recovery','routing_corner_follow'}) do
     local ok,total=pcall(dofile,'tests/lua/'..name..'.lua')
     if ok then count=count+total else check(name,false,tostring(total))end
 end

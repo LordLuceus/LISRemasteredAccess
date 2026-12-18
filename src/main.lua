@@ -1,7 +1,6 @@
 -- LIS Remastered Access entry point, loaded by UE4SS on every launch.
--- Player features here only READ the game (speech, braille, menu narration):
--- they never move Max, load scenes or write saves. The development test
--- session (dev/session.lua) loads only when the test runner wrote a request
+-- The barn motor workaround changes one cutscene setting in memory.
+-- The development test session (dev/session.lua) loads only for a request
 -- naming an exact disposable saved directory.
 local prefix="[LISAccess] "
 local function log(line)print(prefix..line.."\n")end
@@ -1137,6 +1136,9 @@ local function main_step()
             -- change restarts tracking quietly (see core/control.lua).
             local world=nil
             if c then pcall(function()world=c:GetWorld():GetFName():ToString()end) end
+            if world=="E4_6A" or control_world=="E4_6A" then
+                require("scenes.barn_motor").tick(c,world,os.clock(),log)
+            end
             if world~=control_world then
                 if control_world=="E4_2B" then polarewind.album_step(false) end
                 spoken_tooltip,resuming_tooltip,objective_focus_until=nil,nil,nil

@@ -343,9 +343,12 @@ the lock broke. The first Quick Undo restored the lock. The second
 freed the bottom hook. The full scanner list included Hook again,
 but Max was still behind the planks with no prompt in focus.
 
-The cause of the drop is unknown. The reader describes the obstruction
-only within 45 cm of the observed position with the loft flag set.
-It leaves the game state and navigation floor alone.
+The game's placement retry can take Max's height from the cutscene's
+staging point after restoring her horizontal position on the loft.
+`scenes/barn_motor.lua` disables the final ground snap for Max in
+`PushOldMotorGood_RTC` so the retry uses her animated height. The reader
+still describes the obstruction within 45 cm of the observed position
+with the loft flag set. Navigation follows her physical floor.
 
 Two other runs returned Max to the loft at (7, 261, 851) and
 (7, 260, 851). Both jumps played their descriptions as the game

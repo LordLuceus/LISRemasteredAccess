@@ -497,11 +497,11 @@ bring up the game's **Search** action. At the fence outside, the bird can
 take off just after **Photo** becomes available. The automatic prompt gives
 the button and action first so you have time to take the picture.
 
-After the lock breaks, Max can end up under the loft with her path
-blocked. The game still treats her as upstairs. The room reader
-describes this position if it occurs. We saw it three times, including
-on the first climb. Quick Undo restored the lock but left Max on the
-floor. On other runs Max stayed in the loft and could jump down normally.
+When the motor breaks the lock, the mod keeps Max on the loft by using
+her animated height at the end of that scene. Jump down twice to reach
+the hatch. If Max is already stuck under the loft, the room reader
+describes the obstruction. The workaround takes effect on a new pull
+and cannot move her out of an existing trap.
 
 At the party, the scanner lists objects in your section. To hear the full
 nearby list, press **F4**. On a controller, hold left-stick click, then
