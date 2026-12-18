@@ -5,8 +5,17 @@ local sources=require("scanner.sources")
 local actions=require("scanner.actions")
 local availability=require("scanner.availability")
 local M={}
-local phases={"David_phase","Frank_phase","Nathan_phase","David_phase_Step2",
-    "Frank_phase_Step2","Nathan_phase_Step2","Puzzle_FinalPhase"}
+-- The selection counter is independent of the number of clues currently
+-- offering actions. The phone stage has a keypad instead of a counter.
+local stages={
+    {fact="David_phase",overview="board_david",slots=3},
+    {fact="Frank_phase",overview="board_frank",slots=2},
+    {fact="Nathan_phase",overview="board_nathan",slots=4},
+    {fact="David_phase_Step2",overview="board_coordinates",slots=3},
+    {fact="Frank_phase_Step2",overview="board_ledger",slots=3},
+    {fact="Nathan_phase_Step2",overview="board_phone"},
+    {fact="Puzzle_FinalPhase",overview="board_final",slots=3},
+}
 
 local function allowed(c,is_active)
     if not c or #(c["and"] or {})==0 then return false end
@@ -47,8 +56,14 @@ local function entry(actor,phase,is_active)
     if not actor:IsValid() or not actor.bIsRegistered or actor.bHidden or actor.bNeedToHide then return end
     local id=actor:GetFullName()
     if not id:find("E4_3C_ChloeRoom_LD:PersistentLevel.LiSInteractionActor_",1,true) then return end
-    local group,fact,owner,number=metadata(actor)
-    if group~=phase then return end
+    -- The Vortex Club flyer can be examined on the final board. It has a
+    -- native Look action but no selection fact, owner or clue number.
+    local flyer=phase=="Puzzle_FinalPhase" and id:match("%.LiSInteractionActor_Nathan_8$")~=nil
+    local group,fact,owner,number
+    if not flyer then
+        group,fact,owner,number=metadata(actor)
+        if group~=phase then return end
+    end
     local model=actor.ObjectActor
     if model and model:IsValid() and model.bHidden then return end
     local raw={}
@@ -59,13 +74,15 @@ local function entry(actor,phase,is_active)
         end
     end)
     local offers=M.offers(raw,sources.action_conditions(actor),is_active)
+    if flyer then offers[2]=nil end
     if not next(offers) then return end
-    return {id=id,actor=actor,owner=owner,number=number,selected=is_active(fact),offers=offers,
+    return {id=id,actor=actor,owner=owner,number=number,flyer=flyer,selected=fact and is_active(fact),offers=offers,
         name=sources.translate(actor.objectName:ToString())}
 end
 
 function M.cursor(list,id,delta)
     table.sort(list,function(a,b)
+        if a.flyer or b.flyer then return not a.flyer end
         if a.owner~=b.owner then return a.owner<b.owner end
         return a.number<b.number
     end)
@@ -99,9 +116,11 @@ local function aim(c,actor)
 end
 
 local phase_id,cursor,last,anchor,input_pad,pending
+local queue_focus,awaiting_description=false,false
 function M.active()return phase_id~=nil end
 function M.reset()
     phase_id,cursor,last,anchor,input_pad,pending=nil,nil,nil,nil,nil,nil
+    queue_focus,awaiting_description=false,false
 end
 -- Allow the native interaction component to open its own pop-up. Never set
 -- its actor pointer or synthesize a face button. Only the newest move wins.
@@ -110,9 +129,22 @@ function M.focus_due()
     pending=pending+1
     return pending==2 or pending==5 or pending==10 or pending>=15
 end
-local function read(e,i,count,gamepad,focused)
-    local parts={actions.text("board_clue",{owner=e.owner,number=e.number,name=e.name,index=i,count=count})}
+local function progress(list,slots)
+    if not slots then return end
+    local selected=0
+    for _,e in ipairs(list) do
+        if not e.flyer and e.selected==nil then return end
+        if e.selected then selected=selected+1 end
+    end
+    if selected<=slots then
+        return actions.text("board_count",{count=selected,total=slots})
+    end
+end
+local function read(e,i,count,gamepad,focused,counter)
+    local label=e.flyer and "board_flyer" or "board_clue"
+    local parts={actions.text(label,{owner=e.owner,number=e.number,name=e.name,index=i,count=count})}
     if e.selected then parts[#parts+1]=actions.text("board_selected") end
+    if counter then parts[#parts+1]=counter end
     if gamepad and not focused then
         parts[#parts+1]=actions.text("board_unfocused")
         return table.concat(parts,". ")
@@ -131,23 +163,38 @@ end
 function M.update(c,cmd,gamepad)
     if not c or c:GetWorld():GetFName():ToString()~="E4_3C" then M.reset();return false end
     local active=availability.fact_reader(c)
-    local phase
-    for _,p in ipairs(phases) do if active(p) then phase=p;break end end
-    if not phase or active("E4_3C_InPicklock") then M.reset();return false end
+    local stage
+    for _,s in ipairs(stages) do if active(s.fact) then stage=s;break end end
+    if not stage or active("E4_3C_InPicklock") then M.reset();return false end
+    local phase=stage.fact
     local identity=tostring(c:GetAddress())..phase
     if phase_id~=identity then M.reset();phase_id=identity end
     -- Input mode is polled less often than the board. Keep the last explicit
     -- browsing device across idle ticks, even if the camera changes focus.
+    if cmd and cmd~="describe" then queue_focus,awaiting_description=false,false end
     if cmd and cmd~="help" then input_pad=gamepad==true end
     if input_pad~=nil and not cmd then gamepad=input_pad end
     local help=gamepad and "board_help_pad" or "board_help"
-    if cmd=="help" then actions.say(actions.text(help));return true end
+    if cmd=="help" then
+        if pending then queue_focus=true end
+        actions.say(actions.text(help).." "..actions.text("board_markings"))
+        return true
+    end
     local list={}
     for _,a in ipairs(sources.registered(c) or {}) do
         local ok,e=pcall(entry,a,phase,active)
         if ok and e then list[#list+1]=e end
     end
-    if #list==0 then last,pending=nil,nil;return true end
+    -- The stage can be active before any prints are registered. Carry
+    -- an early Home request to the first read in this stage. Never carry
+    -- a selection or Look across this gap.
+    if #list==0 then
+        last,pending=nil,nil
+        if cmd=="describe" then awaiting_description=true end
+        return true
+    end
+    local describe=cmd=="describe" or awaiting_description
+    awaiting_description=false
     local f,open=actions.focused(c)
     local focus=open and f:GetFullName()
     local previous=cursor
@@ -163,6 +210,7 @@ function M.update(c,cmd,gamepad)
     local i=M.cursor(list,cursor,cmd=="next" and 1 or cmd=="previous" and -1 or 0)
     local e=list[i]
     cursor=e.id
+    if gamepad and previous~=cursor then queue_focus=false end
     if cmd or previous~=cursor or not gamepad then pending=nil end
     if gamepad and (cmd=="next" or cmd=="previous") then
         local ok,moved=pcall(aim,c,e.actor)
@@ -172,11 +220,12 @@ function M.update(c,cmd,gamepad)
             return true
         end
     end
+    local settling=pending~=nil
     if pending then
         if pending<15 and (pending<2 or focus~=cursor) then return true end
         pending=nil
     end
-    local text,clue=read(e,i,#list,gamepad,focus==cursor)
+    local text,clue=read(e,i,#list,gamepad,focus==cursor,progress(list,stage.slots))
     if not gamepad and type(cmd)=="number" and previous==cursor and last==text then
         local a=e.offers[cmd]
         if not a then
@@ -187,7 +236,7 @@ function M.update(c,cmd,gamepad)
         local ok,result=pcall(function()return e.actor:TriggerActionBP(a.index)end)
         actions.log("board_action "..cursor.." "..a.name.." ok="..tostring(ok))
         if not ok or result==false then actions.say(actions.text("focus_failed")) end
-    elseif cmd or last~=text then
+    elseif cmd or describe or last~=text then
         last=text
         -- Query the native button layout only when speaking a focused clue.
         if gamepad and focus==cursor then
@@ -204,7 +253,26 @@ function M.update(c,cmd,gamepad)
             end
         end
         if not previous then text=actions.text(help).." "..text end
-        actions.say(text)
+        -- Browsing needs short, stable action labels. On request also
+        -- describe the print at the cursor. A selected item can lose Look
+        -- when the slots fill, even though its picture stays on the board.
+        if describe and M.language and M.language()=="en" then
+            local printout=require("descriptions.world_looks").describe(
+                {id=e.id,sublevel="E4_3C_ChloeRoom_LD"},c)
+            if printout then text=text..". "..printout end
+        end
+        if not previous or describe then
+            local separator=text:match("[.!?]$") and " " or ". "
+            text=text..separator..actions.text(stage.overview)
+        end
+        -- The pop-up may settle after the initial layout or a request
+        -- to describe a print while the camera is moving. Queue one
+        -- focus correction. Explicit commands can always interrupt.
+        local queue=not cmd and (not previous or (queue_focus and (settling or focus==cursor)))
+        if describe and gamepad and focus~=cursor then queue_focus=true
+        elseif not previous then queue_focus=not cmd or describe
+        elseif queue then queue_focus=false end
+        actions.say(text,queue)
         actions.log("board_read "..text)
     end
     return true

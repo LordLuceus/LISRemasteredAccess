@@ -52,6 +52,43 @@ class CutsceneTracks(unittest.TestCase):
             'bik_teaser_e3.mp4.ad.srt': 9.5,
         })
 
+    def test_episode_four_story_tracks(self):
+        self.check_windows('episode04', {
+            'bik_e4_2c_pola.mp4.ad.srt': 64.333333,
+            'bik_e4_3d_transition_davidaway.mp4.ad.srt': 9.733333,
+            'bik_e4_3d_transition_davidhere.mp4.ad.srt': 10.333333,
+            'bik_e4_7a_junkyard.mp4.ad.srt': 141.233333,
+            'bik_previously_e4.mp4.ad.srt': 127.633206,
+            'bik_teaser_e4.mp4.ad.srt': 36.3,
+        })
+
+    def test_episode_four_visible_clues_and_reveals(self):
+        root = ROOT / 'src/cutscenes/tracks/en/episode04'
+
+        def track(name):
+            return (root / f'bik_{name}.mp4.ad.srt').read_text(encoding='utf-8')
+
+        self.assertIn('TRDTCTV', track('e4_3d_transition_davidhere'))
+        self.assertIn('driveway is empty', track('e4_3d_transition_davidaway'))
+        self.assertNotIn('TRDTCTV', track('e4_3d_transition_davidaway'))
+        self.assertIn('"Kate Marsh"', track('teaser_e4'))
+        self.assertIn('"KATE"', track('teaser_e4'))
+        self.assertIn('Pill bottles, a drink, a syringe and a vial', track('teaser_e4'))
+        self.assertNotIn('Jefferson', track('teaser_e4'))
+        # William steps aside, but the recap cuts before Chloe appears.
+        self.assertNotIn('wheelchair', track('previously_e4'))
+        self.assertIn('Nathan aims his gun', track('previously_e4'))
+        self.assertIn('"MISSING" Rachel Amber', track('previously_e4'))
+        self.assertIn('gift-wrapped red pickup', track('e4_2c_pola'))
+        yard = track('e4_7a_junkyard')
+        # Chloe recognizes Rachel during the dialogue ending at 71.65 seconds.
+        for cue in yard.strip().split('\n\n'):
+            if cue.splitlines()[1][:12] < '00:01:11,650':
+                self.assertNotIn('Rachel', cue)
+        self.assertIn("Rachel's grave", yard)
+        self.assertIn("Pacific STEVE'S FAMOUS CRAB", yard)
+        self.assertIn('doe fades away', yard)
+
     def check_windows(self, episode, limits):
         tracks=ROOT/'src/cutscenes/tracks/en'/episode
         self.assertEqual({p.name for p in tracks.glob('*.srt')},set(limits))

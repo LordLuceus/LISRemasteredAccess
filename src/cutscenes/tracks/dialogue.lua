@@ -25,4 +25,17 @@ return {
     ['en/episode03/bik_e3_7c_ending.mp4']={{131.1,155.65}},
     ['en/episode03/bik_previously_e3.mp4']={{0,3.4},{8.12,16.65},{19.42,58.85},{64.75,92.25}},
     ['en/episode03/bik_teaser_e3.mp4']={},
+    ['en/episode04/bik_e4_2c_pola.mp4']={},
+    ['en/episode04/bik_e4_3d_transition_davidaway.mp4']={},
+    ['en/episode04/bik_e4_3d_transition_davidhere.mp4']={},
+    ['en/episode04/bik_e4_7a_junkyard.mp4']={
+        {27.65,33.25},{42.75,44.95},{48.1,49.9},{52.8,55.65},{57.9,59.4},
+        {64.35,71.65},{77.85,79.25},{82.15,99.1},
+    },
+    -- Some of the recap's lines are absent from the MP4 mix.
+    ['en/episode04/bik_previously_e4.mp4']={
+        {0,4.4},{6.9,12.75},{21.75,23.8},{25.75,66.95},
+        {68.65,88.15},{90,101.2},{103.75,117.95},
+    },
+    ['en/episode04/bik_teaser_e4.mp4']={{10.7,12.3},{16.7,18.55}},
 }

@@ -14,12 +14,18 @@ log("loaded speech_module "..speech.status())
 local last_speech=""
 local last_speech_owner=nil
 local repeat_world_look=nil
+local focus_delay,objective_focus_until
+local last_was_arrival=false
+local pending_arrival
 local menu_snapshot=nil
 local function say(text,interrupt,owner)
     if type(text)~="string" or text=="" then return end
+    if pending_arrival and pending_arrival.owner~=owner then pending_arrival=nil end
+    if interrupt~=false then focus_delay,objective_focus_until=nil,nil end
     last_speech=text
     last_speech_owner=owner
     repeat_world_look=nil
+    last_was_arrival=false
     return speech.say(text,interrupt~=false,owner)
 end
 
@@ -69,6 +75,7 @@ local function repeat_last()
     speech.say(last_speech,true)
 end
 local room_tick,room_last,room_pending,room_spoken,room_announced_once=0,nil,nil,nil,false
+local room_visit
 local scanner=require("scanner.scanner")
 local function in_menu()return menu_snapshot and menu_snapshot()~=nil end
 -- Scanner and autowalk work only while the player controls Max (see core/control.lua).
@@ -111,6 +118,7 @@ consent.log=log
 keybindings.text=function(key,p)return l10n.text(key,p)end
 keybindings.log=log
 local padlock=require("hud.padlock")
+local polarewind=require("scenes.polarewind")
 padlock.text=function(key,p)return l10n.text(key,p)end
 padlock.log=log
 padlock.start()
@@ -137,17 +145,29 @@ local function run_keys()
     end
 end
 local board_command
+-- The widget can disappear between the periodic presence check and a
+-- shortcut. Read a final result exactly once, whichever sees it first.
+local lock_result
+local function take_lock_result()
+    local result=lock_result or padlock.check_presence()
+    lock_result=nil
+    return result
+end
 bind_key(Key.HOME,on_game(function()
     if cutscenes and cutscenes:reread() then return end
     if not playable() and scene_descriptions and scene_descriptions:reread()then return end
-    padlock.check_presence()
-    if padlock.active() then say(padlock.current(),true);log('padlock_home');return end
+    local result=take_lock_result()
+    if result then say(result,true);return end
+    if padlock.active() then say(padlock.reread(),true);log('padlock_home');return end
+    local focus_photo=not in_menu() and polarewind.current()
+    if focus_photo then say(focus_photo,true);return end
     if journal_photo_reread and journal_photo_reread() then return end
     if picture_reread and picture_reread() then return end
     if board_command("describe") then return end
     if not can_scan() then
-        local text=nil
-        if reread then local ok,t=pcall(reread);if ok then text=t end end
+        local ok,text,remember=pcall(reread)
+        if not ok then text=nil end
+        if text and remember then say(text,true);return end
         if text then speech.say(text,true)else repeat_last()end
     else
         scanner.command("describe")
@@ -192,13 +212,34 @@ local shooting=require("scenes.junkyard_shooting")
 local office=require("scenes.principal_office")
 local rooms=require("scanner.rooms")
 local pool_guard=require("scenes.pool_guard")
-local polarewind=require("scenes.polarewind")
 local viewer=require("hud.viewer")
 local picture=require("descriptions.picture")
 local journal=require("hud.journal")
+local pad=require("scanner.pad").new()
 local choice_stats=require("menus.choice_stats")
 local stats_cursor=choice_stats.cursor()
 local stats_open=false
+local function stats_page()
+    local ok,page=pcall(choice_stats.page)
+    if ok and page and page.loading then
+        -- Holding a direction through the spinner should neither repeat
+        -- the loading notice nor skip the first newly visible photo.
+        keys:cancel_repeat(Key.UP_ARROW)
+        keys:cancel_repeat(Key.DOWN_ARROW)
+        pad:reader_cancel_repeat()
+    end
+    return ok,page
+end
+-- The results, loading overlay and page can change between the journal
+-- polls. Resolve an explicit request against the book on screen now.
+local function read_stats(direction)
+    local ok,page=stats_page()
+    if not ok then return l10n.text("stats_loading") end
+    local entry=stats_cursor:update(page)
+    if not page then return end
+    if direction then return entry or stats_cursor:move(direction) end
+    return stats_cursor:current()
+end
 local journal_cursor=journal.cursor()
 local journal_open=false
 local journal_move -- defined with the journal step below
@@ -216,13 +257,15 @@ local dialogue_scene=require("cutscenes.dialogue")
 local choice_history=require("dialogue.framing").new()
 function choice_scene.cancel()
     if not choice_scene.key then return end
-    choice_scene.key=nil
+    choice_scene.key,choice_scene.previous,choice_scene.topics,choice_scene.visit=nil,nil,nil,nil
     speech.stop_owned(choice_scene)
     if last_speech_owner==choice_scene then last_speech_owner=nil;last_speech="" end
 end
 function choice_scene.current()
-    return choice_scene.key and speech.focused()==true and not in_menu() and
-        dialogue_scene.key(scanner.controller,choices.options())==choice_scene.key
+    if not choice_scene.key or speech.focused()~=true or in_menu() then return false end
+    local key,_,_,visit=dialogue_scene.key(scanner.controller,choices.options(),
+        choice_scene.previous,choice_scene.topics,choice_scene.visit)
+    return key==choice_scene.key and (not choice_scene.visit or visit==choice_scene.visit)
 end
 choices.on_change=choice_scene.cancel
 cutscenes=require('cutscenes.runtime').new({
@@ -242,21 +285,25 @@ local function face_selected()
     if c then face.start(c,scanner.selected()) end
 end
 local function show_help(from_pad)
+    local gamepad=from_pad==true or controls.using_gamepad()
     if scene_descriptions and scene_descriptions.active and not playable() then
-        scene_descriptions:help(controls.using_gamepad());return
+        scene_descriptions:help(gamepad);return
     end
     if cutscenes and cutscenes.active then
-        say(l10n.text(controls.using_gamepad() and 'cutscene_help_pad' or 'cutscene_help_keys'),true);return
+        say(l10n.text(gamepad and 'cutscene_help_pad' or 'cutscene_help_keys'),true);return
     end
-    padlock.check_presence()
-    local gamepad=controls.using_gamepad()
+    local result=take_lock_result()
     if not control.suppressed and not padlock.active() and not picture.active()
-        and board_command("help",nil,from_pad==true or gamepad) then return end
+        and board_command("help",nil,gamepad) then
+        if result then say(result,false) end
+        return
+    end
     local current=menu_snapshot and menu_snapshot()
     local consent_help=current and current.consent and consent.help(gamepad)
-    say(consent_help or padlock.help(gamepad) or (keybindings.active and l10n.text(gamepad and 'keybind_help_pad' or 'keybind_help_keys'))
+    local text=consent_help or padlock.help(gamepad) or (keybindings.active and l10n.text(gamepad and 'keybind_help_pad' or 'keybind_help_keys'))
         or (journal_open and journal.photo_context(journal_cursor) and l10n.text(gamepad and 'journal_photo_help_pad' or 'journal_photo_help_keys'))
-        or (picture.active() and l10n.text(gamepad and "picture_help_pad" or "picture_help_keys")) or help.speech(gamepad),true)
+        or (picture.active() and l10n.text(gamepad and "picture_help_pad" or "picture_help_keys")) or help.speech(gamepad)
+    say(result and (result.." "..text) or text,true)
 end
 -- The cue plays ~0.9 s after its name (18 loop beats), on the game-thread loop.
 local delayed={}
@@ -304,10 +351,13 @@ bind_key(Key.SPACE,on_game(function()
         local h
         h=LoopInGameThreadWithDelay(100,function()
             tries=tries+1
-            local ok,p=pcall(choice_stats.page)
+            local ok,p=stats_page()
             if ok and p and (p.world~=before or tries>=5) then
                 CancelDelayedAction(h)
-                local text=stats_cursor:update(p) or stats_cursor:current()
+                -- The regular journal poll can win the race. Its new
+                -- readout already includes the photo and should finish.
+                local text=stats_cursor:update(p)
+                if not text and not p.loading and p.world==before then text=stats_cursor:current() end
                 if text then say(text,true);log("choice_stats swap spoken="..text) end
             elseif tries>=10 then CancelDelayedAction(h) end
         end)
@@ -335,6 +385,11 @@ require("scanner.scanner").filter_key=function()return controls.name("room_filte
 local menu=require("menus.main_menu")
 require('menus.notices').log=log
 menu_snapshot=menu.snapshot
+menu.card=function(title)
+    if game_language~="en" then return end
+    local key=require("descriptions.episode4_chapters")(title)
+    if key then return l10n.text(key) end
+end
 menu.format_percent=function(p)return l10n.text("percent",{value=p})end
 menu.format_choices=function(confirm,cancel)
     local keys={confirm_key=controls.name("confirm"),back_key=controls.name("back")}
@@ -361,11 +416,24 @@ keybind_move=function(row_delta,column)
 end
 require("core.text").report=log
 reread=function()
-    if stats_open then return stats_cursor:current() end
+    if stats_open then
+        local text=read_stats()
+        -- Home may be the first to observe the spinner or the new page.
+        -- Let Ctrl+Home repeat that read, including the current photo.
+        if text then return text,true end
+    end
     if choices.options() then return choices.current(controls.using_gamepad()) end
     local snap=menu.snapshot()
     if not snap or not snap.label or snap.label=="" then return nil end
-    return snap.reread or require("core.text").join(snap.label,snap.value)
+    if snap.photo and not snap.reread then
+        -- Home can beat the next menu poll. Acknowledge this card now and
+        -- remember its full readout, even if only the count or action changed.
+        local entering=snap.context and snap.screen~=tracker.screen
+        local text=tracker:update(snap)
+        return (entering and text) or tracker:current(),true
+    end
+    local join=require("core.text").join
+    return snap.reread or join(join(snap.label,snap.value),snap.photo)
 end
 -- Tutorial prompts: spoken once when a new one appears (Ctrl+Home repeats it).
 local last_tutorial=nil
@@ -395,13 +463,18 @@ local function choices_step()
     choices.tick()
     local text,options=choices.due(controls.using_gamepad())
     if text then
-        local shot,world=dialogue_scene.key(scanner.controller,options)
+        local shot,world,labels,visit=dialogue_scene.key(scanner.controller,options,
+            choice_history.key,choice_history.topics,choice_history.visit)
         if shot and speech.focused()==true then
-            choice_scene.key=shot
+            choice_history:observe(world,false,visit)
+            -- Repeat checks the same transition, even after remember()
+            -- advances the history to the list now on screen.
+            choice_scene.key,choice_scene.visit=shot,choice_history.visit
+            choice_scene.previous,choice_scene.topics=choice_history.key,choice_history.topics
             local description=l10n.text(shot)
             local changed=choice_history:changed(world,description)
             if changed then text=text.." "..description end
-            if say(text,true,choice_scene) and changed then choice_history:remember(description) end
+            if say(text,true,choice_scene) then choice_history:remember(description,shot,labels) end
         else say(text,true) end
         local d={};for _,o in ipairs(options) do d[#d+1]=tostring(o.slot) end
         log("choice_announce slots="..table.concat(d,",").." spoken="..text)
@@ -412,9 +485,13 @@ end
 -- prompt, spoken when Max walks into an active exit. The game draws the exit
 -- prompt in a way no widget reports, so it comes from the exit itself (the
 -- same text the scanner uses, with the interact key for the device).
-local last_tooltip=nil
+local last_tooltip,waiting_tooltip,spoken_tooltip,resuming_tooltip
 local exit_inside,exit_check=nil,0
 local function exit_step()
+    -- Before David's departure the world puts Max in both exit brushes
+    -- while the player is still looking at a loading screen.
+    if control_world=="E4_3B" and (os.clock()<control.quiet_until
+        or scene_descriptions.active or cutscenes.active) then return end
     exit_check=exit_check+1
     if exit_check%2~=0 then return end -- twice a second is plenty
     local c=scanner.controller()
@@ -443,11 +520,18 @@ local function prompt_step()
     if not ok then return end
     if text~=last_prompt then
         last_prompt=text
-        if text then say(text,true);log("activity_prompt spoken="..text) end
+        -- On the investigation board, Quit can appear a tick after the
+        -- first clue and cut off the whole layout and controls.
+        if text then say(text,not board.active());log("activity_prompt spoken="..text) end
     end
     -- A scene's own button prompt ("Leave The Swimming Pool"): announced once
     -- when it appears, interrupting, since taking it moves the story on.
     local bok,btext=pcall(tooltip.button_prompt)
+    -- Some level buttons appear just before arrival. Read them
+    -- once the walk has ended if they are still visible.
+    if bok and btext and (control_world=="E4_8B" or control_world=="E4_3B"
+        or control_world=="E4_3E" or control_world=="E4_5B" or control_world=="E4_4A")
+        and autowalk.walking() then return end
     if bok and btext~=last_button then
         last_button=btext
         if btext then say(btext,true);log("button_prompt spoken="..btext.." widget="..tostring(tooltip.button_class)) end
@@ -566,12 +650,11 @@ local function guide_step(c)
     end
     guide_facts=cur
 end
--- New text messages, announced once when the HUD's notification appears.
--- Consequence butterfly and new-fact icons: queued after current speech, so
--- they never cut off the line or choice that caused them.
+-- SMS previews, consequences and new facts can arrive together or while
+-- a description is playing. Capture their edges and deliver them in order.
 local world_draw_pending
-local pending_icons,icons_world={},nil
-local function icons_step()
+local pending_notices,notice_world={},nil
+local function notices_step()
     -- A pause menu is not the end of the gameplay session. Keep already observed
     -- events until narration releases speech, but never replay them in another
     -- loaded world (including a reload of the same map or the title screen).
@@ -582,37 +665,78 @@ local function icons_step()
         return tostring(w:GetAddress())..':'..n,n
     end)
     if not valid_world or not world then icons.reset();return end
-    if name=='WhatIf_Menu'or(icons_world and icons_world~=world)then
-        pending_icons={};icons.reset()
+    if name=='WhatIf_Menu'or(notice_world and notice_world~=world)then
+        pending_notices={};icons.reset();sms.reset()
     end
-    icons_world=world
+    notice_world=world
+    if name~='WhatIf_Menu' then
+        local ok,text=pcall(sms.tick)
+        if ok and text then
+            pending_notices[#pending_notices+1]={text=text,source="sms_notification trigger="..tostring(sms.trigger)}
+        end
+    end
     if in_menu()or name=='WhatIf_Menu'then icons.reset();return end
     local ok,lines=pcall(icons.tick)
-    if not ok then return end
-    for _,t in ipairs(lines) do pending_icons[#pending_icons+1]=t end
+    if ok then
+        for _,t in ipairs(lines) do pending_notices[#pending_notices+1]={text=t,source="icon"} end
+    end
     -- An owned description can be stopped at its next dialogue boundary.
     -- Keep notices here until that stop has released the native speech queue.
-    if #pending_icons==0 or speech.has_owner() or (world_draw_pending and world_draw_pending()) then return end
-    for _,t in ipairs(pending_icons) do say(t,false);log("icon spoken="..t) end
-    pending_icons={}
-end
-local function sms_step()
-    local ok,text=pcall(sms.tick)
-    if ok and text then say(text,true);log("sms_notification trigger="..tostring(sms.trigger).." spoken="..text) end
+    if #pending_notices==0 or speech.has_owner() or (world_draw_pending and world_draw_pending()) then return end
+    for _,notice in ipairs(pending_notices) do
+        say(notice.text,false)
+        log(notice.source.." spoken="..notice.text)
+    end
+    pending_notices={}
 end
 local function tooltip_step()
-    if in_menu() then last_tooltip=nil;return end
+    if in_menu() then
+        last_tooltip,waiting_tooltip,spoken_tooltip,resuming_tooltip=nil,nil,nil,nil
+        return
+    end
+    -- The HUD hides the objective during the board and keypad, then
+    -- briefly shows the old one over the unlock and first picture.
+    if padlock.active() or board.active() then
+        resuming_tooltip=spoken_tooltip
+        return
+    end
     local ok,text=pcall(tooltip.current)
     if not ok then return end
+    if text and resuming_tooltip then
+        if text==resuming_tooltip then last_tooltip,waiting_tooltip=text,nil end
+        resuming_tooltip=nil
+    end
+    if text~=waiting_tooltip then waiting_tooltip=nil end
     if text~=last_tooltip then
+        -- A reminder can cut off owned speech even when queued. After
+        -- deferring one, skip the first clear sample too. David's exit
+        -- and the car pulling away can have a single empty tick between
+        -- them. Only read an objective which is still on the HUD.
+        if text and (speech.has_owner() or cutscenes.active or scene_descriptions.active) then
+            waiting_tooltip=text
+            return
+        end
+        if waiting_tooltip then waiting_tooltip=nil;return end
         last_tooltip=text
         -- Queued, not interrupting: a new thought often appears at the same
         -- moment as a choice list, and cut it off (28 Oct, diner).
-        if text then say(text,false);log("tooltip source="..tostring(tooltip.source).." spoken="..text) end
+        if text then
+            spoken_tooltip=text
+            say(text,false)
+            -- A new objective can be followed by Saving and an
+            -- automatic popup as control returns. The Lens appeared
+            -- 0.43 seconds later, the album drawer up to 2.39 seconds.
+            if control_world and control_world:match("^E4_") then
+                objective_focus_until=os.clock()+2.5
+            end
+            log("tooltip source="..tostring(tooltip.source).." spoken="..text)
+        end
     end
 end
 -- Object viewer: each page read when it is shown (Ctrl+Home repeats).
-local picture_reader=require("descriptions.reader").new(viewer,picture,say,log)
+local picture_reader=require("descriptions.reader").new(viewer,picture,say,log,function()
+    if speech.has_owner() then return last_speech_owner end
+end)
 picture.on_close=picture_reader.closed
 picture.on_described=picture_reader.described
 local function viewer_step()
@@ -632,7 +756,7 @@ end
 -- Journal: a new tab or page is announced with its first item; Up/Down
 -- (D-pad up/down) step through items one at a time.
 local function journal_step()
-    local sok,sp=pcall(choice_stats.page)
+    local sok,sp=stats_page()
     stats_open=sok and sp~=nil
     if stats_open then
         local text=stats_cursor:update(sp)
@@ -665,7 +789,7 @@ journal_photo_reread=function()return photo_command()end
 journal_move=function(direction)
     if not journal_open then return false end
     if stats_open then
-        local text=stats_cursor:move(direction)
+        local text=read_stats(direction)
         if text then say(text,true) end
         return true
     end
@@ -687,8 +811,7 @@ local function menu_step()
             choices_step()
             tooltip_step()
             prompt_step()
-            sms_step()
-            icons_step()
+            notices_step()
             viewer_step()
             journal_step()
             if settings_tick%8==1 then refresh_settings() end
@@ -708,11 +831,103 @@ end
 local function say_world_look(text,interrupt,repeat_request)
     say(text,interrupt)
     repeat_world_look=repeat_request
+    -- The camera pans back across the chair at Kate's table and the
+    -- drawer by Chloe's album. The second popup can replace the first
+    -- a second later, interrupting the object description. Poll the
+    -- settled focus once, unless the player moves or asks for it first.
+    if not interrupt and (control_world=="E4_3E" or control_world=="E4_2B") then
+        focus_delay={world=control_world,until_time=os.clock()+1.3}
+    else focus_delay=nil end
 end
 scanner.say=function(text,repeat_request)say_world_look(text,true,repeat_request)end
-autowalk.say=function(text)say(text,true)end
+-- Home can reach the new room before the two stable samples in the
+-- entry reader. In that case the player has already heard the setting.
+scanner.on_setting=function(room,area,visit)
+    -- The night pool has one setting but separate spoken area names.
+    -- Reading the whole pool cannot acknowledge an area transition.
+    if area and room==require("scanner.blackwell").pool then return end
+    room_visit=visit
+    room_spoken,room_last,room_pending,room_announced_once=room,area or room,nil,true
+end
+local function describing_world()
+    local setting=room_spoken and require("descriptions.rooms")[room_spoken]
+    return repeat_world_look or (type(setting)=="string" and last_speech:sub(-#setting)==setting)
+end
+local function ambient_speech()
+    return scene_descriptions.ambient==true and last_speech_owner==scene_descriptions.owner
+        and speech.has_owner()
+end
+local function jay_flying()
+    return control_world=="E4_3A" and scene_descriptions.active
+        and scene_descriptions.last_spoken_key=="scene_e4_bird_shelf"
+end
+local function arrival_step()
+    if not pending_arrival then return end
+    if pending_arrival.world~=control_world or control.suppressed
+        or not speech.focused() or autowalk.moving() or autowalk.active then
+        pending_arrival=nil
+    elseif jay_flying() then return
+    elseif not playable() or (scene_descriptions.active and not scene_descriptions.ambient) then
+        pending_arrival=nil
+    elseif not ambient_speech() then
+        local text=pending_arrival.text
+        pending_arrival=nil
+        autowalk.say(text,true,"walk_arrived")
+    end
+end
+autowalk.say=function(text,arrival,key,target_id)
+    -- At the barn ledges the jump starts the instant the game takes
+    -- control. The jump description would cut off the arrival mid-word.
+    if arrival and control_world=="E4_6A" and scanner.language()=="en"
+        and (target_id=="barn_down_floor" or target_id=="barn_down_platform") then return end
+    -- If Photo is already open at the fence, let the action reader
+    -- use the short time left instead of saying the bird's name twice.
+    if arrival and control_world=="E4_6A" and actions.fence_bird(target_id) then
+        local c=scanner.controller()
+        if c then
+            local f,open=actions.focused(c)
+            if open and f then
+                local ok,id=pcall(function()return f:GetFullName()end)
+                if ok and id==target_id then return end
+            end
+        end
+    end
+    -- The old perch disappears in flight. Other destinations on this
+    -- landing, such as the picture, still need their arrival notice.
+    if arrival and jay_flying() and target_id
+        and target_id:match("E4_3A_Corridor_LD:PersistentLevel%.DNEVolume_1$") then return end
+    -- A nearby animal can move during the walk. Queuing another owner
+    -- would stop that line. Wait for its window, then poll focus afresh.
+    if arrival and (jay_flying() or ambient_speech()) then
+        pending_arrival={text=text,world=control_world,owner=last_speech_owner}
+        return
+    end
+    -- The cut to the garage can start before autowalk learns the game
+    -- took control. The cut already explains why Max stopped walking.
+    if key=="walk_interrupted" and control_world and control_world:match("^E4_")
+        and scene_descriptions.active then return end
+    -- Arriving can trigger the last action, the arrival notice and
+    -- automatic focus in that order. Preserve all three announcements.
+    local queue=arrival and describing_world()
+    say(text,not queue)
+    last_was_arrival=arrival==true
+end
 face.say=function(text)say(text,true)end
-actions.say=function(text)say(text,true)end
+face.controller=scanner.controller
+actions.say=function(text,automatic,quick)
+    if quick then say(text,true);return end
+    -- Taking the album, for example, opens the drawer prompt on the
+    -- very tick that describes the album. Queue the automatic prompt
+    -- behind the description. Explicit requests still speak immediately.
+    local party_exit=control_world=="E4_8B" and last_button and last_speech==last_button
+    -- A queued objective can arrive between Take and the desk coming
+    -- back into view. Preserve both lines through the first focus poll.
+    local objective=objective_focus_until and os.clock()<objective_focus_until
+    local queue=automatic and (describing_world() or focus_delay or objective
+        or last_was_arrival or party_exit or board.active())
+    focus_delay,objective_focus_until=nil,nil
+    say(text,not queue)
+end
 actions.log=log
 actions.text=function(key,p)return l10n.text(key,p)end
 actions.key_name=function(position,slot)
@@ -760,6 +975,7 @@ journal.translate=function(key)return require("scanner.sources").translate(key)e
 journal.say=function(text)say(text,true)end
 choice_stats.text=function(key,p)return l10n.text(key,p)end
 choice_stats.clean=require("core.text").clean
+choice_stats.language=function()return game_language end
 choice_stats.log=log
 journal.log=log
 -- Legacy diary fallback when native layout positions are unavailable. Map
@@ -788,6 +1004,11 @@ office.text=function(key,p)return l10n.text(key,p)end
 pool_guard.log=log
 polarewind.log=log
 polarewind.say=function(t)say(t,false)end
+polarewind.photo=function()
+    if control_world=="E4_2B" and game_language=="en" then
+        return l10n.text("scene_e4_focus_photo")
+    end
+end
 polarewind.tick_fn=function(...)if speech.tick then speech.tick(...) end end
 polarewind.load_fn=function(...)if speech.tick_load then return speech.tick_load(...) end return false end
 polarewind.audio_dir=speech.audio_dir
@@ -838,23 +1059,41 @@ local function main_step()
         local c0=scanner.controller()
         local look_ok,look_error=pcall(world_look_step,c0,game_language=="en" and speech.focused and speech.focused()
             and not in_menu() and not control.suppressed,say_world_look,
-            scene_descriptions.active or cutscenes.active or choices.options()~=nil)
+            scene_descriptions.active or cutscenes.active or choices.options()~=nil,cutscenes.active)
         if not look_ok then log("world_look_error="..tostring(look_error)) end
         if c0 then
             local action_ok,action_error=pcall(require("cutscenes.actions").tick,c0,
                 l10n.language()=="en" and speech.focused and speech.focused() and not in_menu()
                     and not choices.options() and not scene_descriptions.active and not cutscenes.active,say)
             if not action_ok then log("episode1_action_error="..tostring(action_error)) end
+            if control_world=="E4_2B" and game_language=="en" then
+                local available=require("scanner.availability").fact_reader(c0)("E4_2B_Focus_Available")
+                polarewind.album_step(available,last_button,function()
+                    return speech.focused() and not control.suppressed and not in_menu()
+                        and not scene_descriptions.active and not choices.options()
+                        and require("dialogue.playback").quiet(c0,control_world)==true
+                end,function()return l10n.text("scene_e4_album_position")end)
+            elseif control_world=="E4_2B" then
+                polarewind.album_step(false)
+            end
             local ok,lines=pcall(shooting.tick,c0)
             if ok then for _,k in ipairs(lines) do local t=l10n.text(k);say(t,true);log("shooting spoken="..t) end end
-            -- Which room Max is in: re-read once a second from the objects
-            -- around her; announced when it has changed for two readings in a
-            -- row (a doorway can flip the vote for a moment).
+            -- A doorway can flip the floor vote for a moment. Require
+            -- consecutive readings of the same location before speaking.
             room_tick=room_tick+1
+            -- A location can register before its entrance scene starts.
+            -- Don't count that sample toward a delayed objective line.
+            if room_pending and scene_descriptions.active and rooms.entry_samples(room_last)>2 then
+                room_pending=0
+            end
             if room_tick%4==0 and playable() then
                 local src=require("scanner.sources")
                 pcall(src.collect,c0)
-                local r=require("scanner.blackwell").setting_room(src.room,src.area)
+                -- A checkpoint can reload straight into the same setting.
+                if src.visit and src.visit~=room_visit then
+                    room_visit,room_last,room_pending,room_spoken=src.visit,nil,nil,nil
+                end
+                local r=rooms.setting_room(src)
                 local key=src.area or r
                 if key~=room_last then room_last=key;room_pending=1
                 elseif room_pending then
@@ -862,10 +1101,12 @@ local function main_step()
                     local setting=r~=room_spoken and game_language=="en" and require("descriptions.rooms")[r]
                     local wait_for_quiet=setting and not require("descriptions.episode1_rooms")[r]
                     local narration_busy=scene_descriptions.active or cutscenes.active or choices.options()
-                    if room_pending>=2 and (not wait_for_quiet or (not narration_busy
-                        and require("dialogue.playback").quiet()==true)) then
+                    if room_pending>=rooms.entry_samples(r) and (not wait_for_quiet or (not narration_busy
+                        and require("dialogue.playback").quiet(c0,control_world)==true)) then
                         room_pending=nil
-                        if r~=room_spoken or src.area then
+                        -- The barn camera can briefly move the pawn into
+                        -- the yard. Each actual elevation has its own r.
+                        if r~=room_spoken or (src.area and not src.area:match("^barn_")) then
                             room_spoken=r
                             local name=src.area and l10n.text(src.area:match("^barn_") and src.area or "blackwell_"..src.area) or rooms.room_name(r)
                             if setting and not narration_busy then
@@ -896,7 +1137,11 @@ local function main_step()
             -- change restarts tracking quietly (see core/control.lua).
             local world=nil
             if c then pcall(function()world=c:GetWorld():GetFName():ToString()end) end
-            if world~=control_world then control_world=world;control:reset(os.clock()) end
+            if world~=control_world then
+                if control_world=="E4_2B" then polarewind.album_step(false) end
+                spoken_tooltip,resuming_tooltip,objective_focus_until=nil,nil,nil
+                control_world=world;control:reset(os.clock())
+            end
             if c and world and world~="WhatIf_Menu" and not in_menu() then
                 local ready,reason=require("nav.follow").ready(c,c.Pawn)
                 if ready then state="control"
@@ -911,6 +1156,7 @@ local function main_step()
                 if speech.play then speech.play(speech.audio_dir..(event=="lost" and "control_lost.wav" or "control_back.wav")) end
             end
             autowalk.tick()
+            arrival_step()
             if c and control:has_control() then pcall(autowalk.continue_guide,c) end
             pcall(guide_step,c)
             face.tick()
@@ -918,7 +1164,21 @@ local function main_step()
             -- one, even while it holds Max (the alarm at the start of Episode 2:
             -- "Snooze" while she lies in bed, before control returns).
             if not c then board.reset()
-            elseif not in_menu() and not board_command(nil,c) then actions.tick(c) end
+            elseif not in_menu() and not board_command(nil,c) then
+                -- Loading either version of the house briefly focuses
+                -- furniture or doors before Max reaches the right room.
+                -- Get Up on the bed is a separate activity prompt. On
+                -- the landing a picture can take focus during the flight.
+                local loading_house=world and world:match("^E4_[23][AB]$") and os.clock()<control.quiet_until
+                local leaving=world=="E4_3B" and (scene_descriptions.active or cutscenes.active)
+                if focus_delay and (focus_delay.world~=world or autowalk.moving()) then focus_delay=nil end
+                if (not focus_delay or os.clock()>=focus_delay.until_time)
+                    and not loading_house and not leaving and not ambient_speech()
+                    and (world~="E4_3A" or (control:has_control() and not jay_flying())) then
+                    actions.tick(c,world)
+                    focus_delay=nil
+                end
+            end
             if c and control:has_control() and not in_menu() then pcall(exit_step) end
             if face_probe_tick then face_probe_tick() end
             if face_probe_tick_reader then face_probe_tick_reader() end
@@ -927,6 +1187,7 @@ local function main_step()
 end
 scanner.log=log
 scanner.language=function()return game_language end
+board.language=scanner.language
 do local ok,req=pcall(require,"LISNavRequest");scanner.trace=ok and type(req)=="table" and req.expected_saved_directory~=nil end
 scanner.text=function(key,p)return l10n.text(key,p)end
 require("scanner.readout").text=function(key,p)return l10n.text(key,p)end
@@ -935,7 +1196,6 @@ sources.translate_ready=true
 sources.report=log
 sources.text=function(key,p)return l10n.text(key,p)end
 sources.language=function()return l10n.language()end
-local pad=require("scanner.pad").new()
 local pad_read=speech.pad
 local pad_errors=0
 local function pad_step()
@@ -953,7 +1213,8 @@ local function pad_step()
             -- (D-pad down = autowalk) must not fire behind it.
             local movie_open=cutscenes and cutscenes.active
             local scene_open=scene_descriptions and scene_descriptions.active and not playable()
-            local picture_open=not journal_open and not in_menu() and (movie_open or scene_open or picture.active())
+            local focus_photo=polarewind.current()
+            local picture_open=not journal_open and not in_menu() and (movie_open or scene_open or focus_photo~=nil or picture.active())
             local available=buttons>=0 and not journal_open and not picture_open and not padlock.active()
             local board_open=available and board.active() and not control.suppressed and not in_menu()
             -- Let a pending move time out even if the pad disconnects.
@@ -962,10 +1223,12 @@ local function pad_step()
             for _,cmd in ipairs(pad:update(buttons,active,os.clock(),picture_open,board_open)) do
                 if board_open and (cmd=="previous" or cmd=="next" or cmd=="describe") then
                     if not choices.options() then board_command(cmd,nil,true) end
-                elseif cmd=="repeat" then repeat_last()
+                elseif cmd=="repeat" then padlock.controller_repeat();repeat_last()
                 elseif cmd=="picture_reread" then
                     if movie_open then cutscenes:reread()
-                    elseif scene_open then scene_descriptions:reread()else picture_reread()end
+                    elseif scene_open then scene_descriptions:reread()
+                    elseif focus_photo then say(focus_photo,true)
+                    else picture_reread() end
                 elseif cmd=="autowalk" then walk_toggle()
                 elseif cmd=="face" then face_selected()
                 elseif cmd=="help" then padlock.controller_help();show_help(true)
@@ -989,26 +1252,29 @@ local beat=0
 LoopInGameThreadWithDelay(50,function()
     beat=beat+1
     local ok,err=pcall(function()
+        lock_result=nil
         if beat%5==0 then
-            padlock.check_presence()
+            lock_result=padlock.check_presence()
         end
         run_keys()
         picture.poll()
         run_delayed()
         -- Fresh native state before the slower control-cue poll. Short/fast
         -- rewinds can begin and finish between those polls.
-        local rok,rerr=pcall(rewind.tick,rewind,os.clock())
+        local rok,frozen=pcall(rewind.tick,rewind,os.clock())
         if control.suppressed then board.reset() end
-        if not rok then rewind:cancel();log('rewind_error='..tostring(rerr))end
+        if not rok then rewind:cancel();log('rewind_error='..tostring(frozen))end
         local cok,cerr=pcall(cutscenes.tick,cutscenes)
         if not cok then cutscenes:cancel();log('cutscene_error='..tostring(cerr))end
-        local sok,serr=pcall(scene_descriptions.tick,scene_descriptions)
+        local sok,serr=pcall(scene_descriptions.tick,scene_descriptions,nil,rok and frozen==true)
         if not sok then scene_descriptions:cancel();log('scene_description_error='..tostring(serr))end
         pad_step()
-        -- Recognize help before emitting a queued native digit change from
-        -- the same controller press.
-        local code_text=padlock.due()
-        if code_text then say(code_text,true);log('padlock_spoken='..code_text) end
+        -- Recognize a chord before announcing the native digit change
+        -- from that same controller press.
+        local code_text,interrupt=lock_result,true
+        lock_result=nil
+        if not code_text then code_text,interrupt=padlock.due() end
+        if code_text then say(code_text,interrupt~=false);log('padlock_spoken='..code_text) end
         -- The lighthouse rewind cue needs a fresh reading: the rewind runs at
         -- twice speed and the safe moment to let go is short (measured).
         pcall(lighthouse_fast_step)

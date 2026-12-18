@@ -53,6 +53,11 @@ new episode's rooms and the events inside them.
 
 Episode 3 work is recorded in its [scene coverage ledger](episode3-coverage.md).
 
+The [Episode 4 coverage ledger](episode4-coverage.md) follows the story
+through its alternate outcomes. The supporting notes cover
+[movies](episode4-movies.md), [rooms and objects](episode4-world.md) and
+[pictures, chapter cards, choice results, the board and code entry](episode4-pictures.md).
+
 ## Rules shared by every category
 
 Read [Evidence and live-test boundaries](evidence.md) before extracting packages

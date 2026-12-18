@@ -18,17 +18,20 @@ function M.new(episodes,startup)
         for actor,definition in pairs(episode.timelines or {})do
             register(actor)
             local stage={length=definition.length,protect={},cues={},loop=definition.loop,
-                after_first_loop=definition.after_first_loop}
+                after_first_loop=definition.after_first_loop,resume_after_rewind=definition.resume_after_rewind}
             local last=0
             for _,window in ipairs(definition.windows)do
                 local start,finish,key=table.unpack(window)
                 assert(last<=start and start<finish and finish<=stage.length,actor)
                 if last<start then table.insert(stage.protect,{last,start})end
-                table.insert(stage.cues,{start=start,finish=math.min(start+.8,finish),key=key})
+                -- Automatic onset is brief. Keep the full shot for an explicit Home read.
+                table.insert(stage.cues,{start=start,finish=math.min(start+.8,finish),deadline=finish,key=key})
                 last=finish
             end
             table.insert(stage.protect,{last,stage.length+.25})
-            result.ids[actor]={id='intro',data={order={'intro'},stages={intro=stage}}}
+            result.ids[actor]={id='intro',data={order={'intro'},stages={intro=stage},
+                ambient=definition.ambient,cycle_gap=definition.cycle_gap,
+                freeze=definition.freeze,freeze_during=definition.freeze_during}}
         end
         for actor,text in pairs(episode.actions or {})do
             register(actor)
@@ -40,5 +43,6 @@ end
 local episode1=require('cutscenes.episode1')
 local episode2=require('cutscenes.episode2')
 local episode3=require('cutscenes.episode3')
-M.default=M.new({episode1,episode2,episode3},episode1.groups.classroom)
+local episode4=require('cutscenes.episode4')
+M.default=M.new({episode1,episode2,episode3,episode4},episode1.groups.classroom)
 return M

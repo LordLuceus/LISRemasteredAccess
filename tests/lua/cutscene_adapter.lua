@@ -50,7 +50,10 @@ check(not runtime:reread(),'no reread behind another app')
 focused=true;allowed=false;check(not runtime:reread(),'reread rechecks a newly opened menu');allowed=true
 focused=true;time=4.5;runtime:tick();check(events[#events][1]=='stop','no backlog on return')
 shown=false;runtime:tick();check(events[#events][1]=='stop','end/close clears description')
-shown=true;time=0;runtime:tick()
+shown=true;time=0
+check(not runtime:reread(true),'repeat before the first new tick drops the old movie line')
+check(runtime:reread() and events[#events][2]=='cutscene_not_yet','Home observes a restart before the movie tick')
+runtime:tick()
 check(runtime:reread() and events[#events][2]=='cutscene_not_yet','entry before first cue does not repeat stale world speech')
 track.dialogue={{2.5,3.5}}
 time=1;runtime:tick()

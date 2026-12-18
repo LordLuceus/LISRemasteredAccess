@@ -209,10 +209,11 @@ local function interactable_snapshot(screen)
     local id=class.."@"..string.format("%X",screen:GetAddress())
     -- Screen heading spoken when the screen (or its subject) changes, for
     -- example the episode shown on the Episodes screen.
-    local context=nil
+    local context,photo
     local heading=M.headings[class]
     if heading then
         context=field_text(screen,heading.text)
+        if M.card and context then photo=M.card(context) end
         if heading.extra then
             local xok,xw=pcall(function()return screen[heading.extra] end)
             if context and xok and valid(xw) and call_bool(xw,"IsVisible") then
@@ -225,11 +226,11 @@ local function interactable_snapshot(screen)
     end
     local label,value=label_of(current)
     if label==nil and M.describe_unlabelled and valid(current) then M.describe_unlabelled(screen,current,index) end
-    return {screen=id,index=index,label=label,value=value,context=context},
+    return {screen=id,index=index,label=label,value=value,context=context,photo=photo},
         "screen="..class.." index="..index.." source="..source
 end
--- Chapter list (BP_LiS_ChangeLevelMenu_Widget_C, opened from Episodes via
--- Collectible Mode). Not a menu-parent screen: the game shows the selected
+-- The chapter list opens from Episodes in both Restart and Collectible
+-- Mode (BP_LiS_ChangeLevelMenu_Widget_C). The game shows the selected
 -- chapter in EpisodeName_TextBlock ("Episode 1: Nightmare") and tracks it with
 -- LevelIndex/SelectedButtonIndex. The collected count is added when shown.
 local function chapter_snapshot(w)
@@ -242,7 +243,9 @@ local function chapter_snapshot(w)
     local bok,bi=pcall(function()return w.SelectedButtonIndex end)
     local eok,ep=pcall(function()return w.SelectedEpisode end)
     local id="chapters@"..string.format("%X",w:GetAddress()).."#"..tostring(eok and ep)
-    return {screen=id,index=tostring(lok and li)..":"..tostring(bok and bi),label=name,value=collected},"screen=chapters"
+    local photo=M.card and M.card(name)
+    return {screen=id,index=tostring(lok and li)..":"..tostring(bok and bi),
+        label=name,value=collected,photo=photo},"screen=chapters"
 end
 M.special={BP_LiS_ChangeLevelMenu_Widget_C=chapter_snapshot}
 -- Screens shown on their own rather than as the title's LastCreatedWidget.

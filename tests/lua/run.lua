@@ -354,6 +354,14 @@ do
     check("option change speaks option only",tr:update(mm.snapshot())=="Restart")
     ep.EpisodeNumber=1;ep.EpisodeTitle=textw("Episode 2: Out of Time")
     check("episode change speaks new heading",tr:update(mm.snapshot())=="Episode 2: Out of Time, Restart")
+    local card=require("descriptions.episode4_chapters")
+    local en=require("lang.en")
+    mm.card=function(title)local key=card(title);return key and en[key] end
+    ep.EpisodeNumber=3;ep.EpisodeTitle=textw("Episode 4: Dark Room")
+    check("art after heading and action",tr:update(mm.snapshot())=="Episode 4: Dark Room, Restart, "..en.chapter_e4_cover)
+    ep.CurrentInteractableIndex=0;ep.CurrentInteractable=opts[1]
+    check("changing option keeps cover quiet",tr:update(mm.snapshot())=="Continue")
+    check("cover included on request",tr:current()=="Continue, "..en.chapter_e4_cover)
     ep.IsVisible=function()return false end
     check("closed episodes screen, no stale title prompt",mm.snapshot()==nil)
     _G.FindAllOf=nil;_G.EObjectFlags=nil
@@ -379,6 +387,50 @@ do
     check("collected count added when shown",tr:update(mm.snapshot())=="1/1 Collected")
     ch.LevelIndex=1;ch.EpisodeName_TextBlock=textw("Episode 1: High School")
     check("next chapter spoken",tr:update(mm.snapshot())=="Episode 1: High School, 1/1 Collected")
+    local card=require("descriptions.episode4_chapters")
+    local en=require("lang.en")
+    mm.card=function(title)local key=card(title);return key and en[key] end
+    ch.SelectedEpisode=3
+    ch.TextBlock_Collected=textw("1/1 Collected",true)
+    local seen={}
+    for i,c in ipairs({
+        {"Episode 4: Alternative Beach","shore"},
+        {"Episode 4: Alternative Chloe's Room","bedroom"},
+        {"Episode 4: Alternative Chloe's House - Downstairs","downstairs"},
+        {"Episode 4: Alternative Chloe's House - Upstairs","upstairs"},
+        {"Episode 4: Alternative Chloe's House -Downstairs with the morphine","return"},
+        {"Episode 4: Chloe's House - Focus","focus"},
+        {"Episode 4: Chloe's House - Upstairs","room"},
+        {"Episode 4: Chloe's House - Downstairs","house"},
+        {"Episode 4: Hospital","hospital"},
+        {"Episode 4: Dormitories","dormitories"},
+        {"Episode 4: Boys' Dormitories","boys"},
+        {"Episode 4: Main Campus ","campus"},
+        {"Episode 4: Beach","beach"},
+        {"Episode 4: Chloe's House - Investigation","investigation"},
+        {"Episode 4: Old Barn","barn"},
+        {"Episode 4: Junkyard","junkyard"},
+        {"Episode 4: Parking Lot","parking"},
+        {"Episode 4: Swimming Pool - Party","party"},
+        {"Episode 4: Junkyard - Evening","evening"},
+    }) do
+        ch.LevelIndex=i-1
+        ch.EpisodeName_TextBlock=textw(c[1])
+        local key="chapter_e4_"..c[2]
+        local photo=en[key]
+        local spoken=tr:update(mm.snapshot())
+        check("episode 4 photo "..c[2],card(c[1])==key and photo and not seen[photo]
+            and spoken==c[1]:gsub("%s+$","")..", "..photo,spoken)
+        seen[photo]=true
+        check("episode 4 chapter remains quiet "..i,tr:update(mm.snapshot())==nil)
+    end
+    ch.TextBlock_Collected=textw("0/1 Collected")
+    local count,_,interrupt=tr:update(mm.snapshot())
+    check("late chapter count without repeating image",count=="0/1 Collected")
+    check("late chapter count queues behind the photo",interrupt==false)
+    check("chapter photo retained on reread",tr:current()=="Episode 4: Junkyard - Evening, 0/1 Collected, "..en.chapter_e4_evening)
+    check("smart quote in chapter title",mm.card("Episode 4: Boys’ Dormitories")==en.chapter_e4_boys)
+    check("no card on unknown screen",not card(nil) and not card("Episode 3: Hospital") and not card("Episode 4: Unknown"))
     live.BP_LiS_ChangeLevelMenu_Widget_C=nil
     check("back to Episodes after closing",tr:update(mm.snapshot())=="Episode 1: Chrysalis, Collectible Mode")
     _G.FindAllOf=nil;_G.EObjectFlags=nil
@@ -607,11 +659,18 @@ do
             and not guard({X=0,Y=0,Z=300}))
         done=finish
     end
-    local jump={name="Down",kind="goal",jump_trigger=true,stand={X=50,Y=0,Z=16}}
+    local jump={id="barn_down_floor",name="Down",kind="goal",jump_trigger=true,stand={X=50,Y=0,Z=16}}
     jump.pos=jump.stand
     aw.start(c,jump);fake_follow.stop("arrived_test_region");aw.tick()
     check("jump waits for the volume",aw.walking() and done~=nil)
+    local original_say,arrived_at=aw.say
+    aw.say=function(text,arrival,key,target)
+        if arrival and key=="walk_arrived" then arrived_at=target end
+        original_say(text)
+    end
     if done then done("cinematic_movement_track") end
+    aw.say=original_say
+    check("jump identifies the ledge to the description reader",arrived_at=="barn_down_floor")
     check("jump handover completes walk",not aw.walking() and spoken[#spoken]=="walk_arrived:Down")
     off.walk=original
     -- Cutscene takes over mid-walk.
@@ -751,6 +810,8 @@ do
     local orig=setmetatable({},{__index=function(_,k)if k=="IsA" then return behaviour.IsA elseif k=="IsValid" then return behaviour.IsValid end return store[k] end,
         __newindex=function(_,k,v)store[k]=v;if k=="bWantNextCameraRotationForced" then requests=requests+1;if requests>=focus_after then comp.ActorInteractionFocused=mail end end end})
     c.PlayerCameraManager.CamBhv_Current=orig
+    c.GetWorld=function()return {GetAddress=function()return 15 end} end
+    F.controller=function()return c end
     comp.ActorInteractionFocused=nil
     local now=0;F.clock=function()return now end
     check("request sent",F.start(c,{name="Mail",kind="interaction",pos={X=0,Y=100,Z=0},actor=mail})==true)
@@ -768,7 +829,51 @@ do
     requests=0;F.start(c,{name="Mail",kind="interaction",pos={X=0,Y=100,Z=0},actor=mail})
     now=now+F.LIMIT+0.5;F.tick();F.tick()
     check("stops at the time limit",requests==1)
-    setmetatable(orig,nil)    behaviour.IsA=function()return false end
+    for _,other in ipairs({
+        function()end,
+        function()return {GetAddress=function()return 22 end} end,
+        function()return {GetAddress=c.GetAddress,GetWorld=function()return {GetAddress=function()return 16 end} end} end,
+    }) do
+        local before=#spoken
+        requests=0
+        F.start(c,{name="Door",kind="interaction",pos={X=1,Y=2,Z=3},actor=mail})
+        F.controller=other
+        F.tick()
+        F.controller=function()return c end
+        F.tick()
+        check("unloading discards the old camera target",requests==1 and #spoken==before)
+    end
+    do
+        -- After one turn the landmark is low and to the right of Max.
+        -- The orbit correction should end on the target without trying
+        -- to focus an actor or turn the pawn.
+        local lookups,turns=0,0
+        local find=_G.FindAllOf
+        _G.FindAllOf=function()lookups=lookups+1;return {} end
+        c.PlayerCameraManager.GetCameraRotation=function()
+            if requests==1 then return {Pitch=7,Yaw=65} end
+            return {Pitch=-5,Yaw=90}
+        end
+        c.Pawn={K2_GetActorLocation=function()turns=turns+1 end}
+        local landmark={name="Pompidou",kind="goal",center_view=true,pos={X=849,Y=3836,Z=48}}
+        local before=#spoken
+        requests=0
+        F.start(c,landmark)
+        F.tick()
+        check("close landmark corrects for camera orbit",requests==2 and #spoken==before
+            and orig.NextWantedCameraRotationForced.Pitch==-17 and orig.NextWantedCameraRotationForced.Yaw==115)
+        F.tick();F.tick()
+        check("a centered landmark needs no actor, focus or pawn turn",requests==2 and lookups==0
+            and turns==0 and #spoken==before+1 and spoken[#spoken]=="face_turned:Pompidou")
+        requests=0
+        landmark.center_view=nil
+        F.start(c,landmark)
+        F.tick();F.tick()
+        check("ordinary navigation goals keep one turn",requests==1 and #spoken==before+2)
+        _G.FindAllOf=find
+    end
+    setmetatable(orig,nil)
+    behaviour.IsA=function()return false end
     check("cutscene camera refused",F.start(c,{name="Mail",pos={X=0,Y=0,Z=0}})==false and spoken[#spoken]=="face_unsupported:Mail")
     check("nothing selected",F.start(c,nil)==false and spoken[#spoken]=="walk_no_target")
     _G.FindAllOf=nil;_G.StaticFindObject=nil;package.loaded["scanner.face"]=nil
@@ -819,10 +924,13 @@ do
     local c=o({GetAddress=function()return 1 end})
     local comp=o({GetOwner=function()return c end,ActorInteractionFocused=door})
     _G.FindAllOf=function(n)return n=="LiSInteractionComponent" and {comp} or {} end
-    local spoken={};A.say=function(t)spoken[#spoken+1]=t end;A.translate=function(k)return ({["$GT_Sensen_Action_Look"]="Look",["$GT_Sensen_Action_Interact"]="Open",["$GT_Sensen_Int_Door01"]="Door"})[k] or k end
+    local spoken,automatic={}
+    A.translate=function(k)return ({["$GT_Sensen_Action_Look"]="Look",["$GT_Sensen_Action_Interact"]="Open",["$GT_Sensen_Int_Door01"]="Door"})[k] or k end
+    A.say=function(t,passive)automatic=passive;spoken[#spoken+1]=t end
     A.reset();A.tick(c)
-    check("focus announced once",spoken[1]=="Door. 1, Look, 2, Open.",tostring(spoken[1]))
+    check("focus announced once",automatic and spoken[1]=="Door. 1, Look, 2, Open.",tostring(spoken[1]))
     A.tick(c);check("not repeated",#spoken==1)
+    A.announce(c);check("explicit focus stays immediate",not automatic and #spoken==2)
     check("slot 2 triggers full-list index 4",A.trigger(c,2)==true and triggered==4)
     check("slot 1 triggers index 0",A.trigger(c,1)==true and triggered==0)
     check("missing slot refused",A.trigger(c,3)==false and spoken[#spoken]=="No action 3.")
@@ -848,6 +956,20 @@ do
     comp.ActorInteractionFocused=nil;now=4;A.tick(c)
     comp.ActorInteractionFocused=mail;now=5;A.tick(c)
     check("back after 3 s announced",n==2)
+    mail.GetFullName=function()return "E4_2B_Garage_LD:PersistentLevel.LiSInteractionActor_PhotoAlbum_2" end
+    local function sways(t,gap)
+        now=t;comp.ActorInteractionFocused=nil;A.tick(c,"E4_2B")
+        now=now+gap;comp.ActorInteractionFocused=mail;A.tick(c,"E4_2B")
+    end
+    sways(9,.5);sways(14,3.3);sways(18,2.7)
+    check("idle album focus flicker stays quiet",n==2)
+    A.announce(c)
+    check("explicit album focus is immediate",n==3)
+    sways(23,5)
+    check("revisiting the album after a break",n==4)
+    mail.GetFullName=function()return "E4_2B_Garage_LD:PersistentLevel.LiSInteractionActor_CHChloe_1" end
+    sways(32,.5)
+    check("the album exception leaves other actions alone",n==5)
     _G.FindAllOf=nil;package.loaded["scanner.actions"]=nil
 end
 -- Correction maths (ported from the original): error feedback converges on a
@@ -874,6 +996,8 @@ do
     local beh=o({IsA=function()return true end})
     local cam={CamBhv_Current=beh,GetCameraLocation=function()return {X=0,Y=0,Z=0}end,GetCameraRotation=function()local r=beh.NextWantedCameraRotationForced or {Pitch=0,Yaw=0};return {Pitch=r.Pitch,Yaw=r.Yaw}end}
     local c=o({GetAddress=function()return 1 end,PlayerCameraManager=cam})
+    c.GetWorld=function()return {GetAddress=function()return 15 end} end
+    F.controller=function()return c end
     local comp=o({GetOwner=function()return c end,ActorInteractionFocused=nil,InnerZoneActorsCurrentlyActionable={ForEach=function()end}})
     _G.FindAllOf=function(n)return n=="LiSInteractionComponent" and {comp} or {} end
     _G.StaticFindObject=function()return {FindLookAtRotation=function()return {Pitch=-30,Yaw=40,Roll=0}end} end
@@ -931,6 +1055,22 @@ do
     A.key_name=function(pos,slot)return slot and buttons[slot] or tostring(pos) end
     check("controller face buttons",A.announce_text("Journal",journal)=="Journal. Y, Look, A, Read.",A.announce_text("Journal",journal))
     check("controller without slot falls back to number",A.announce_text("Car",{"Look"})=="Car. 1, Look.")
+    local id="E4_6A_OldFarm_LD:PersistentLevel.LiSInteractionActor_Bird01_1"
+    local actor={GetFullName=function()return id end,objectName={ToString=function()return "Bird" end}}
+    local said,short
+    A.focused=function()return actor,true end
+    A.offered=function()return {{slot=1,name="Photo01",label="Photo"}} end
+    A.say=function(s,_,fast)said,short=s,fast end
+    A.announce({},true)
+    check("the brief photo opportunity uses the actual button first",short and said=="X Photo")
+    A.key_name=function(position)return tostring(position) end
+    A.announce({},true)
+    check("the fence uses the first keyboard slot",short and said=="1 Photo")
+    A.announce({})
+    check("explicit focus still identifies the bird",not short and said=="Bird. 1, Photo.")
+    id="E4_5A_Corridor_LD:PersistentLevel.LiSInteractionActor_Bird01_1"
+    A.announce({},true)
+    check("other photo actions keep their subject",not short and said=="Bird. 1, Photo.")
     package.loaded["scanner.actions"]=nil
 end
 -- Tutorial prompts: captured classroom texts; drag prompts rewritten by block name.
@@ -1200,6 +1340,39 @@ do
     pivot.X=-55
     opened=false
     check("rewind removes exit",#src.exits(c)==0)
+    vol.GetFullName=function()return "DNEVolume /Game/Maps/Episode04/Sequence08/E4_8B_VIP_LD.E4_8B_VIP_LD:PersistentLevel.DNEVolume_4" end
+    param.ParamValue.ToString=function()return "$GT_HUD_Int_LeavePartyChloe" end
+    local chloe
+    c.IsFactActive=function(_,s)if s=="E4_8B_ChloeInVIP" then return chloe end end
+    check("unavailable VIP fact cannot offer Leave The Party",#src.exits(c)==0)
+    chloe=false
+    check("VIP exit waits for Chloe's entrance",#src.exits(c)==0)
+    chloe=true
+    local vip=src.exits(c)
+    check("the level button owns Leave The Party at Chloe",#vip==1 and vip[1].native_prompt
+        and not require("hud.tooltip").exit_at(vip,vip[1].pos))
+    chloe=false
+    check("rewinding Victoria removes the party exit",#src.exits(c)==0)
+    vol.GetFullName=function()return "DNEVolume /Game/Maps/Episode04/Sequence05/E4_5A_Corridor_LD.E4_5A_Corridor_LD:PersistentLevel.DNEVolume_0" end
+    param.ParamValue.ToString=function()return "$GT_HUD_Int_GoToCampusB03" end
+    local dorm=src.exits(c)
+    check("level button owns the post-fight dorm exit",#dorm==1 and dorm[1].native_prompt
+        and not require("hud.tooltip").exit_at(dorm,dorm[1].pos))
+    vol.GetFullName=function()return "DNEVolume E4_3E_Hospital_LD:PersistentLevel.DNEVolume_1" end
+    param.ParamValue.ToString=function()return "$GT_HUD_Int_LeaveHospital" end
+    local hospital=src.exits(c)
+    check("level button owns Leave The Hospital",#hospital==1 and hospital[1].native_prompt
+        and not require("hud.tooltip").exit_at(hospital,hospital[1].pos))
+    vol.GetFullName=function()return "DNEVolume E4_5B_CampusB_LD:PersistentLevel.DNEVolume_0" end
+    param.ParamValue.ToString=function()return "$GT_HUD_Int_GoToBoy" end
+    local courtyard=src.exits(c)
+    check("level button owns Enter The Boys' Dormitories",#courtyard==1 and courtyard[1].native_prompt
+        and not require("hud.tooltip").exit_at(courtyard,courtyard[1].pos))
+    vol.GetFullName=function()return "DNEVolume E4_3B_LivingRoom_LD:PersistentLevel.DNEVolume_0" end
+    param.ParamValue.ToString=function()return "$GT_HUD_Int_CallChloe" end
+    local house=src.exits(c)
+    check("level button owns Call Chloe at the front door",#house==1 and house[1].native_prompt
+        and not require("hud.tooltip").exit_at(house,house[1].pos))
     _G.FName=old_name
     local function item(name,x,y,z)
         return {id="LiSInteractionActor_"..name,kind="interaction",sublevel="E4_6A_OldFarm_LD",pos={X=x,Y=y,Z=z}}
@@ -1852,7 +2025,25 @@ do
     -- 28 Oct: toggling to Friends left IsGlobal true; IsFriendFacts is what changes.
     wrap.IsFriendFacts=true
     check("friends when IsFriendFacts is true, whatever IsGlobal says",S.page().world==false)
-    _G.FindAllOf=nil    package.loaded["menus.choice_stats"]=nil
+    local spinner=W("spinner")
+    wrap.SpinnerWidget_Ref=spinner
+    check("retain earlier episode behavior",#S.page().decisions==10)
+    wrap.TextBlock_Episode=T("Dark Room")
+    local loading=S.page()
+    local stats=S.cursor()
+    check("ignore cached percentages behind the spinner",loading.loading and #loading.decisions==0
+        and not stats:update(loading) and not stats:update(S.page()))
+    check("Home and navigation account for loading",stats:current():find(en.stats_loading,1,true)
+        and stats:move(1)==en.stats_loading)
+    spinner.IsInViewport=function()return false end
+    local text=stats:update(S.page())
+    check("after loading read the heading and settled result once",text:find("Dark Room",1,true)
+        and text:find("50 percent",1,true) and not stats:update(S.page()))
+    spinner.IsInViewport=function()return true end
+    spinner.IsVisible=function()return false end
+    check("hidden spinner does not block the book",#S.page().decisions==10)
+    _G.FindAllOf=nil
+    package.loaded["menus.choice_stats"]=nil
 end
 -- Story icons: announced once when they appear.
 do
@@ -2821,6 +3012,52 @@ do
     check("ticks come back if the pictures part again",ticks[#ticks].on==true)
     w.PuzzleSolved=true;local n=#ticks;P.tick(1.2)
     check("ticks off once solved",ticks[n+1] and ticks[n+1].on==false and ticks[n+2] and ticks[n+2].on==false)
+    local caption=require("lang.en").scene_e4_focus_photo
+    P.photo=function()return caption end
+    check("no photo access on solved puzzle",P.current()==nil)
+    _G.FindAllOf=function()return {} end
+    P.tick(1.3)
+    _G.FindAllOf=function()return {w} end
+    w.PuzzleSolved=false
+    w.mEmissiveInstance=nil
+    P.tick(1.35)
+    check("garage picture can be repeated before dial audio starts",P.current()==caption)
+    w.mEmissiveInstance=mid
+    P.tick(1.4);P.tick(1.5)
+    check("garage tutorial includes the snapshot once",#said==2 and said[2]==said[1].." "..caption)
+    check("photo is available while turning the dials",P.current()==caption)
+    blur.ImageA_PositionAndBlur=0.25;blur.ImageB_PositionAndBlur=0.22
+    P.tick(1.52)
+    check("puzzle lock ends photo repeat",P.current()==nil)
+    blur.ImageA_PositionAndBlur=0.8
+    P.tick(1.54)
+    check("puzzle release restores photo repeat",P.current()==caption)
+    P.stop()
+    check("explicit stop removes photo repeat",P.current()==nil)
+    P.tick(1.56)
+    _G.FindAllOf=function()return {} end
+    P.tick(1.6)
+    check("no photo access after widget disappears",P.current()==nil)
+    local silent=false
+    local function album(button)
+        P.album_step(true,button,function()return silent end,function()return "Album below Chloe." end)
+    end
+    for i=1,5 do album() end
+    check("album positioning waits for Max",P.current()==nil)
+    silent=true
+    local prior=#said
+    album();album()
+    check("off-center album gets one repeatable description",#said==prior+1 and P.current()=="Album below Chloe.")
+    album("Focus");album()
+    check("focus prompt replaces the album description",not P.current() and #said==prior+1)
+    P.album_step(false)
+    for i=1,6 do album(i==1 and "Focus" or nil) end
+    check("centered album starts without competing directions",not P.current() and #said==prior+1)
+    P.album_step(false)
+    for i=1,4 do album() end
+    check("returning on rewind can restore an off-center album",P.current()=="Album below Chloe.")
+    P.album_step(false)
+    check("leaving the album cancels its reread",P.current()==nil)
     _G.FindAllOf=oldF;_G.FName=oldFN;package.loaded["scenes.polarewind"]=nil
 end
 -- Place names follow the game's own words (5 Nov).
@@ -2860,6 +3097,10 @@ do
     if ok then count=count+total else check('restored scene beat regression suite',false,tostring(total))end
 end
 do
+    local ok,total=pcall(dofile,'tests/lua/padlock.lua')
+    if ok then count=count+total else check('padlock digit and help regression suite',false,tostring(total))end
+end
+do
     local ok,total=pcall(dofile,'tests/lua/padlock_uncached.lua')
     if ok then count=count+total else check('padlock uncached reader regression suite',false,tostring(total))end
 end
@@ -2876,12 +3117,24 @@ do
     if ok then count=count+total else check('world Look descriptions',false,tostring(total))end
 end
 do
+    local ok,total=pcall(dofile,'tests/lua/episode4_world_ownership.lua')
+    if ok then count=count+total else check('Episode 4 world descriptions',false,tostring(total))end
+end
+do
     local ok,total=pcall(dofile,'tests/lua/scene_registry.lua')
     if ok then count=count+total else check('scene registry content and callbacks',false,tostring(total))end
 end
 do
     local ok,total=pcall(dofile,'tests/lua/choice_framing.lua')
     if ok then count=count+total else check('choice description repetition',false,tostring(total))end
+end
+do
+    local ok,total=pcall(dofile,'tests/lua/episode4_choice_photos.lua')
+    if ok then count=count+total else check('Episode 4 choice photos',false,tostring(total))end
+end
+do
+    local ok,total=pcall(dofile,'tests/lua/episode4_scenes.lua')
+    if ok then count=count+total else check('Episode 4 scene and choice descriptions',false,tostring(total))end
 end
 do
     local ok,total=pcall(dofile,'tests/lua/room_way_targets.lua')

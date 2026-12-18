@@ -1,0 +1,15 @@
+return {
+    scene_e4_price_night = "At dusk, light shines from a window in the Price family’s converted garage.",
+    scene_e4_bedside = "Chloe lies propped up in a hospital bed.",
+    scene_e4_covers_eyes = "Max covers her eyes.",
+    scene_e4_meet_eyes = "Max touches Chloe’s blanket. Their eyes meet.",
+    scene_e4_get_water = "Max leaves her chair.",
+    scene_e4_cloth = "Max leans over and dabs beneath Chloe’s eye with a tissue.",
+    scene_e4_disc = "Max bends over the DVD player beneath the TV.",
+    scene_e4_movie_light = "Blue light flickers across Chloe’s face.",
+    scene_e4_movie_seat = "Max pulls up a chair and sits beside the bed.",
+    scene_e4_movie_lean = "Max glances over at Chloe, then leans against the bed as they watch.",
+    scene_e4_movie_glance = "Chloe turns her eyes toward Max, who’s still watching the screen.",
+    scene_e4_straw = "Max offers the straw.",
+    scene_e4_movie_smile = "Max smiles faintly.",
+}

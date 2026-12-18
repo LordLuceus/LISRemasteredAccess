@@ -19,6 +19,12 @@ function M:bind(vk,mods,fn,opts)
     if not self.slot[vk] then self.vks[#self.vks+1]=vk;self.slot[vk]=#self.vks end
     self.list[#self.list+1]={vk=vk,mods=mods or "none",fn=fn,rep=opts and opts["repeat"]==true}
 end
+-- Leave the current state intact so only a new press can start repeating.
+function M:cancel_repeat(vk)
+    for binding in pairs(self.due) do
+        if binding.vk==vk then self.due[binding]=nil end
+    end
+end
 -- mask: bit i-1 for the i-th key in self.vks, bit 30 Shift, bit 31 Ctrl (or nil
 -- when unavailable). Returns the functions of the shortcuts pressed since the
 -- previous reading, in binding order, plus repeats of held repeating keys.

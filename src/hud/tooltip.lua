@@ -137,7 +137,7 @@ end
 function M.exit_at(list,feet,margin)
     margin=margin or 0
     for _,e in ipairs(list or {}) do
-        -- The Dark Room already announces its live level widget.
+        -- Some exits announce a level button directly, even before Max can move.
         if not e.native_prompt and e.extent and e.prompt then
             if math.abs(feet.X-e.pos.X)<=e.extent.X+margin and math.abs(feet.Y-e.pos.Y)<=e.extent.Y+margin
                 and math.abs(feet.Z-e.pos.Z)<=e.extent.Z+100 then return e end

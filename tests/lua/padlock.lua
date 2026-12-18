@@ -1,4 +1,5 @@
 package.path='src/?.lua;'..package.path
+local old_notify,old_find,old_register,old_find_all=NotifyOnNewObject,StaticFindObject,RegisterHook,FindAllOf
 local old_view,old_padlock=package.loaded['hud.padlock_view'],package.loaded['hud.padlock']
 -- Reducer/help tests use copied snapshots. Real fresh-property userdata and
 -- registered callback coverage lives in padlock_uncached.lua.
@@ -34,6 +35,20 @@ eq(p.help(true):find('W and S',1,true),nil)
 eq(p.current(),'Code: 0, 0, 0, 0. No digit selected.')
 eq(p.update(1,{'0','0','0','0'},-1,'SpawnDigits'),false)
 eq(due(false),nil)
+do
+    local function texture(name)
+        return "Texture2D /Game/Packages/Gameplay/Journey/TX_Picklock_E4/"..name.."."..name
+    end
+    p.update(3,{'0','1','0'},1,'Up Pressed',texture('E4_6A_Locked'))
+    local current=p.reread()
+    eq(current:find('1, digit 2 of 3.',1,true)~=nil,true)
+    eq(due(false),nil)
+    p.update(3,{'0','1','0'},1,'Apply',texture('E4_6A_Failure'))
+    eq(p.reread(),l.text('padlock_bunker_failed')..' Code: 0, 1, 0. 1, digit 2 of 3.')
+    eq(due(false),nil)
+    p.update(1,{'0','0','0','0'},-1,'OpenMenuImplementable')
+    due(false)
+end
 local records={
  {0,{'0','0','0','0'},'0, digit 1 of 4.'},
  {0,{'9','0','0','0'},'9, digit 1 of 4.'},
@@ -69,7 +84,7 @@ function StaticFindObject()return {IsValid=function()return true end,GetAddress=
 function RegisterHook(path,cb)hooks[path]=cb end
 p.start();notify();p.install()
 local live=true
-local fields={Digit=0,GetAddress=function()assert(live);return 10 end,DigitWidgets_Array={}}
+local fields={Digit=0,GetAddress=function()assert(live);return 10 end,IsValid=function()return live end,DigitWidgets_Array={}}
 function fields.DigitWidgets_Array:ForEach(fn)
     assert(live)
     for i=1,4 do fn(i,{get=function()return {TextBlock_Digit={GetText=function()assert(live);return {ToString=function()return '0'end}end}}end}) end
@@ -78,7 +93,7 @@ local view=setmetatable({},{__index=function(_,k)assert(live,'cached object acce
 local prefix='/Game/Packages/Widgets/TimeTravel/BP_LiSPickLockWidget_View.BP_LiSPickLockWidget_View_C:'
 hooks[prefix..'OpenMenuImplementable']({get=function()return view end})
 live=false;eq(p.current(),'Code: 0, 0, 0, 0. 0, digit 1 of 4.');due(false)
-hooks[prefix..'Exit']();eq(p.current(),nil)
+live=true;hooks[prefix..'Exit'](view);live=false;eq(p.current(),nil)
 p.update(10,{'0','0','0','0'},0,'open')
 function FindAllOf()return {}end
 p.check_presence();eq(p.active(),false);eq(due(false),nil)
@@ -99,18 +114,21 @@ local retry=require('hud.padlock')
 local attempts,messages=0,{}
 retry.log=function(s)messages[#messages+1]=s end
 function RegisterHook()attempts=attempts+1;error('UFunction::Func: 0x0')end
-retry.install();eq(attempts,10);eq(#messages,10)
-retry.install();eq(attempts,20);eq(#messages,10)
+local events=14
+retry.install();eq(attempts,events);eq(#messages,events)
+retry.install();eq(attempts,2*events);eq(#messages,events)
 function RegisterHook()attempts=attempts+1 end
-retry.install();eq(attempts,30)
-retry.install();eq(attempts,30)
+retry.install();eq(attempts,3*events)
+retry.install();eq(attempts,3*events)
 -- Exercise the actual shared F1/controller-help dispatcher without booting
 -- main.lua or touching game objects. Closing must restore ordinary help.
 local f=assert(io.open('src/main.lua','r'));local source=f:read('*a');f:close()
-local body=assert(source:match('local function show_help%(%)%s*\n(.-)\nend'))
+local body=assert(source:match('local function show_help%(from_pad%)%s*\n(.-)\nend'))
 local gamepad,closed,heard,checks=false,false,nil,0
-local show=assert(load('return function() '..body..' end','@show_help_test','t',{
-    padlock={check_presence=function()checks=checks+1;if closed then p.clear('hidden') end end,help=p.help},
+local show=assert(load('return function(from_pad) '..body..' end','@show_help_test','t',{
+    take_lock_result=function()checks=checks+1;if closed then p.clear('hidden') end end,
+    padlock={help=p.help,active=p.active},
+    control={suppressed=false},board_command=function()return false end,
     controls={using_gamepad=function()return gamepad end},
     keybindings={active=false},picture={active=function()return false end},
     help={speech=function(g)return g and 'general controller help' or 'general keyboard help' end},
@@ -118,10 +136,11 @@ local show=assert(load('return function() '..body..' end','@show_help_test','t',
 }))()
 p.update(10,{'0','0','0','0'},-1,'help-test')
 show();eq(heard,l.text('padlock_keyboard'))
+show(true);eq(heard,l.text('padlock_controller'))
 gamepad=true;show();eq(heard,l.text('padlock_controller'))
 closed=true;show();eq(heard,'general controller help')
 gamepad=false;show();eq(heard,'general keyboard help')
-eq(checks,4)
+eq(checks,5)
 -- Help and native Up can arrive in either order. Exercise the real controller
 -- decoder as well as the reader; snapshots stay current even when speech loses
 -- priority to the help gesture. No speech-length timer masks later edits.
@@ -160,6 +179,44 @@ edit(2);eq(due(true),'2, digit 1 of 4.')
 p.controller_help();p.clear('Exit')
 p.update(21,{'0','0','0','0'},-1,'OpenMenuImplementable')
 eq(due(true),initial)
+-- Repeat and the native keypad can both see Right. Preserve the final
+-- selection after the repeated line irrespective of callback order.
+do
+    local texture="Texture2D /Game/Packages/Gameplay/Journey/TX_Picklock_E4/"
+    local function move(cursor,event,name)
+        local image=name or "E4_6A_Locked"
+        p.update(23,{'2','3','1'},cursor,event or 'Right Pressed',texture..image..'.'..image)
+    end
+    for _,order in ipairs({'before','after'}) do
+        p.clear('test');p.observe_buttons(0)
+        move(-1,'SpawnDigits')
+        eq(due(true):find(l.text('padlock_bunker'),1,true),1)
+        local decoder=require('scanner.pad').new()
+        decoder:update(0x40,false,now)
+        if order=='before' then move(0) end
+        p.observe_buttons(0x48)
+        eq(table.concat(decoder:update(0x48,false,now),','),'repeat')
+        p.controller_repeat()
+        if order=='after' then move(0) end
+        eq(due(true),nil)
+        p.observe_buttons(0x08)
+        move(1)
+        eq(due(true),nil)
+        p.observe_buttons(0)
+        local text,interrupt=due(true)
+        eq(text,'3, digit 2 of 3.')
+        eq(interrupt,false)
+        eq(due(true),nil)
+        move(2)
+        text,interrupt=due(true)
+        eq(text,'1, digit 3 of 3.')
+        eq(interrupt~=false,true)
+    end
+    p.controller_repeat();move(0);move(0,'Apply','E4_6A_Success')
+    eq(p.due(),l.text('padlock_bunker_open'))
+    p.observe_buttons(-1)
+    eq(due(true),nil)
+end
 -- Up alone, and Up THEN L3, must remain ordinary native edits.
 start_lock()
 local reverse=require('scanner.pad').new()
@@ -169,6 +226,8 @@ eq(#reverse:update(0x41,false,now),0)
 edit(1);eq(due(true),'1, digit 1 of 4.')
 local loop=assert(source:match('LoopInGameThreadWithDelay%(50,function%(%)\n(.*)'))
 eq(assert(loop:find('pad_step()',1,true))<assert(loop:find('padlock.due()',1,true)),true)
-eq(source:find('elseif cmd=="help" then padlock.controller_help();show_help()',1,true)~=nil,true)
+eq(source:find('elseif cmd=="help" then padlock.controller_help();show_help(true)',1,true)~=nil,true)
 print('padlock reader: '..n..' checks passed')
 package.loaded['hud.padlock_view'],package.loaded['hud.padlock']=old_view,old_padlock
+NotifyOnNewObject,StaticFindObject,RegisterHook,FindAllOf=old_notify,old_find,old_register,old_find_all
+return n

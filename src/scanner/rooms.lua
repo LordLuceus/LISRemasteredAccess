@@ -32,8 +32,95 @@ M.ROOMS={
     -- Episodes 4 and 5, named as the game's chapters and objects name them.
     ArtGallery="art gallery",Beach="beach",DarkRoom="dark room",DormsCorridor="corridor",
     Hospital="hospital",JeffCar="Jefferson's car",KateRoom="Kate's room",NathanRoom="Nathan's room",
+    Cloakroom="cloakroom",MenToilets="men's room",VIP="VIP section",Studio="photography studio",
+    Hideout="junkyard hideout",HideoutTagged="junkyard hideout",
     OldFarm="old barn",Plane="plane",SciClass="science room",Pool="swimming pool",
 }
+-- All four party areas trace to SwimPool. Use the same boundaries for
+-- setting descriptions and local objects, keeping the floor for routing.
+local function party_section(room,p)
+    if room~="E4_8B_SwimPool_LD" or not p then return end
+    -- The cloakroom curtain turns at (2584,-3885). The men's room opens at
+    -- Y=-2337. The VIP partition turns at (393,-2865) and runs back to X=-320.
+    if p.X>2584 and p.Y < -3885 then return "E4_8B_Cloakroom_LD" end
+    if p.X>=393 and p.X<=1266 and p.Y > -2337 then return "E4_8B_MenToilets_LD" end
+    if p.X < -320 or (p.X<393 and p.Y>=-2865) then return "E4_8B_VIP_LD" end
+    return "E4_8B_Pool_LD"
+end
+-- Unloaded party sections leave registered interactions at the origin.
+-- Do this before the movement vote, which would otherwise reassign those
+-- objects to the shared pool floor, even inside the men's room.
+function M.party_entries(entries,p)
+    local section=party_section("E4_8B_SwimPool_LD",p)
+    for i=#entries,1,-1 do
+        local e=entries[i]
+        if e.kind=="interaction" and e.pos then
+            if e.pos.X==0 and e.pos.Y==0 and e.pos.Z==0 then
+                table.remove(entries,i)
+            elseif e.id:match("PersistentLevel%.LiSInteractionActor_VIPFrontCurtain_4$") then
+                -- Enter works from the pool. From the lounge the actor's
+                -- origin projects across the partition and the route can
+                -- end short of Leave, with only the object name visible.
+                if section=="E4_8B_VIP_LD" then
+                    e.stand={X=342,Y=-2733,Z=4}
+                    e.reach=25
+                end
+            elseif e.id:match("PersistentLevel%.LiSInteractionActor_MenToiletsDoor_1$") then
+                -- Both sides share an actor in the closed doorway. Walk
+                -- up to the handle from Max's side and face the real door.
+                if section=="E4_8B_MenToilets_LD" then e.stand={X=665,Y=-2240,Z=4}
+                elseif section=="E4_8B_Pool_LD" then e.stand={X=670,Y=-2431,Z=4} end
+            end
+        end
+    end
+end
+-- The room vote runs every fourth main step, at least two seconds apart.
+-- Allow the first scripted conversations and delayed objective lines to
+-- start, then the usual quiet check waits until the line has finished.
+function M.entry_samples(room)
+    if room=="E4_2B_Garage_LD" or room=="E4_3B_LivingRoom_LD" then return 4 end
+    if room=="E4_2B_LivingRoom_LD" or room=="E4_5B_CampusB_LD"
+        or room=="E4_8B_Cloakroom_LD" or room=="E4_8B_Pool_LD" then return 3 end
+    return 2
+end
+-- Presentation keys shared by room entry and Home.
+local barn_settings={
+    barn_inside="E4_6A_BarnInside",
+    barn_platform="E4_6A_BarnPlatform",
+    barn_loft="E4_6A_BarnLoft",
+}
+function M.floor_key(room,p)
+    -- The floor vote can put Max inside Chloe's room before she opens
+    -- the door. Its 45-degree threshold is centred at (8.5, -472.1).
+    if (room=="E4_2A_ChloeRoom_LD" or room=="E4_3A_ChloeRoom_LD")
+        and p and p.Y < -392 and p.Y-p.X < -480.6 then
+        return room=="E4_2A_ChloeRoom_LD" and "E4_2A_Corridor_LD" or "E4_3A_Corridor_LD"
+    end
+    return room
+end
+function M.setting_room(src)
+    local room,area,p=M.floor_key(src.room,src.position),src.area,src.position
+    -- There are no interaction actors to vote for a room on this
+    -- night visit. Model_6 of DNEVolume_1 encloses the tilted hut.
+    if src.junkyard then
+        local x,y=p.X+1152,p.Y-2208
+        if math.abs(.923879*x-.382684*y)<=253.43 and math.abs(.382684*x+.923879*y)<=253.43
+            and math.abs(p.Z-144)<=151.74 then
+            return src.junkyard.tagged and "E4_9B_HideoutTagged_LD" or "E4_9B_Hideout_LD"
+        end
+        return "E4_9B_Junkyard_LD"
+    end
+    if room=="E4_6A_OldFarm_LD" then
+        if area=="barn_inside" and src.below_loft then return "E4_6A_BarnBelowLoft" end
+        return barn_settings[area] or room
+    end
+    -- The supply area and studio share one underground floor. The strip
+    -- curtain lies on X=-253.
+    if room=="E4_6A_DarkRoom_LD" and p and p.X < -253 then
+        return "E4_6A_Studio_LD"
+    end
+    return party_section(room,p) or require("scanner.blackwell").setting_room(room,area)
+end
 -- Door interaction actor name (without the trailing _N) -> label. Each from
 -- the level data; "door" is appended by the caller's text key.
 M.DOORS={
@@ -157,6 +244,12 @@ function M.current(entries,p)
     for _,s in ipairs(order) do if votes[s]>votes[best] then best=s end end
     return best
 end
+-- These two approaches are on the corridor side of the bunker door,
+-- although the keypad and door belong to different object levels.
+local bunker_entrance={
+    LiSInteractionActor_PicklockReinforcedDoor_5="E4_6A_OldFarm_LD",
+    LiSInteractionActor_ReinforcedDoor_2="E4_6A_DarkRoom_LD",
+}
 -- Pure: keep the current room's objects and the ways out of it. Entries
 -- without a sub-level (goals, exits, scene entries) are kept. When the scene
 -- has only one sub-level among its objects, nothing is removed.
@@ -165,18 +258,26 @@ end
 -- holds it (Chloe's room door lives in her level but is the corridor's way
 -- back); one that does not is hidden (the parents' door, from Chloe's room).
 -- Without that knowledge, a door is shown as before.
-function M.filter(entries,room)
+function M.filter(entries,room,p)
     if not room then return entries end
+    room=M.floor_key(room,p)
     local levels={}
     for _,e in ipairs(entries) do if e.sublevel then levels[e.sublevel]=true end end
     local n=0;for _ in pairs(levels) do n=n+1 end
     if n<2 then return entries end
+    local section=party_section(room,p)
     local out={}
     for _,e in ipairs(entries) do
         local keep
         if e.joins then keep=e.joins[room]==true
         elseif e.is_door then keep=true
-        else keep=not e.sublevel or e.kind~="interaction" or e.sublevel==room end
+        else
+            keep=not e.sublevel or e.kind~="interaction" or e.sublevel==room or e.sublevel==section
+            if not keep and room=="E4_6A_Corridor_LD" then
+                local actor=(e.id or ""):match("PersistentLevel%.([^%.]+)$")
+                keep=bunker_entrance[actor]==e.sublevel
+            end
+        end
         if keep then out[#out+1]=e end
     end
     return out

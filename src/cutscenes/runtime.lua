@@ -62,7 +62,9 @@ function M:reread(repeat_only)
     local frame=(self.o.sample or Native.sample)()
     if not frame or not frame.active or not self.o.focused() or not self.o.allowed() then return false end
     local track=self.tracks:load(frame.url,self.o.language())
+    -- Input can see a restarted movie before tick sees its clock reset.
     local same=track and self.key==frame.key..':'..track.key
+        and not (self.policy.time and frame.time<self.policy.time-.05)
     if repeat_only and not (same and self.policy.last) then return false end
     if track and Tracks.in_dialogue(track,frame.time) then
         if same and self.policy.last then self.repeat_key=self.key end

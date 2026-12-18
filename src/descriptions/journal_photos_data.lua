@@ -431,7 +431,7 @@ return {
     {
         asset="/Game/Packages/Gameplay/Collectible/E4/TX_Collectible_E4/TX_E4_3A_ChloeRoom_CHChloe_Unlocked.TX_E4_3A_ChloeRoom_CHChloe_Unlocked",
         language="en",
-        text="A blue-haired person sits with their back to the camera at a wooden desk beneath a window. Posters cover the wall, and papers and other belongings litter the floor.",
+        text="Chloe sits with her back to the camera at her wooden desk. Daylight from the window catches her blue hair and lights the papers strewn across the floor.",
         image_sha256="ba36daf524f6cd286ae5568cceb673919d4ef24c0a936ebacf0416c3505c50e6",
         status="reviewed",
     },
@@ -480,7 +480,7 @@ return {
     {
         asset="/Game/Packages/Gameplay/Collectible/E4/TX_Collectible_E4/TX_E4_5B_CampusB_BirdGrave_Locked.TX_E4_5B_CampusB_BirdGrave_Locked",
         language="en",
-        text="A drawing of a seated toy-like figure with a skull-marked broad hat, toothy grin, layered clothing and large boots. A long striped shadow extends toward the lower right.",
+        text="A sketch of irregular blocks piled one above another. A broad, flat piece balances on top. The pile casts a long striped shadow to the right.",
         image_sha256="52113c834a253a5a340c2a58861e6480382c2f0109e6d0d0fcdd3bc987510e8a",
         status="reviewed",
     },
@@ -543,7 +543,7 @@ return {
     {
         asset="/Game/Packages/Gameplay/Collectible/E4/TX_Collectible_E4/TX_E4_8B_MenToilets_CHJustin_Unlocked.TX_E4_8B_MenToilets_CHJustin_Unlocked",
         language="en",
-        text="A mirror reflects a person in a red cap pointing sideways. Beneath it, a skeleton drawn on white brickwork aligns with the reflected head and shoulders.",
+        text="In a red cap, Justin points to the left over a low wall. A skeleton drawn on the white bricks lines up with his chest, giving him bony legs and a rib cage.",
         image_sha256="88934bb4497bb295fbe311a17ff880b8c07b8a6542338facad4183b640dca9b4",
         status="reviewed",
     },
@@ -557,7 +557,7 @@ return {
     {
         asset="/Game/Packages/Gameplay/Collectible/E4/TX_Collectible_E4/TX_E4_8B_Pool_TwoMoons_Unlocked.TX_E4_8B_Pool_TwoMoons_Unlocked",
         language="en",
-        text="Two bright white discs appear close together through a dark window grid against a deep red background.",
+        text="Two bright moons shine side by side through the window. One hangs a little higher than the other. Red light washes over the panes.",
         image_sha256="8c3314d542dd97456a61f5c5013c48078bb5c061689477940c8f6f8acbe53d0f",
         status="reviewed",
     },

@@ -2,6 +2,17 @@
 -- Stable keys; preserve placeholders when editing or translating.
 return {
     goal_lighthouse="Lighthouse",
+    goal_e4_banister="Blue jay on the banister",
+    goal_e4_perch="Empty fence post",
+    goal_e4_garage_inside="Garage door, inside the garage",
+    goal_e4_garage_hall="Garage door, hall side",
+    goal_e4_hideout="Junkyard hideout",
+    goal_e4_grave="Rachel's grave",
+    goal_e4_straw_bales="Straw between the bales",
+    goal_e4_straw_wall="Straw by the back wall",
+    goal_e4_straw_post="Straw by the corner post",
+    goal_e4_straw_aisle="Straw beside the aisle",
+    goal_e4_straw_shelf="Straw under the shelf",
     exit_label="{name}, exit",
     walk_start="Walking to {name}.",
     walk_start_detour="Walking to {name}, around a closed door.",

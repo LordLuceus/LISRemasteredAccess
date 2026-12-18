@@ -92,5 +92,7 @@ function M:reader(buttons,now)
     if (buttons&(UP|DOWN|LEFT|RIGHT))==0 then self.reader_bit=nil;self.reader_at=nil end
     return nil
 end
-function M:reader_reset()self.reader_prev=nil;self.reader_bit=nil;self.reader_at=nil end
+-- Keep observing releases when a list is temporarily unavailable.
+function M:reader_cancel_repeat()self.reader_bit=nil;self.reader_at=nil end
+function M:reader_reset()self.reader_prev=nil;self:reader_cancel_repeat() end
 return M

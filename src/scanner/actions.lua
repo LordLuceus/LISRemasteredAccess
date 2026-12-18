@@ -153,9 +153,15 @@ local last_address,last_open=nil,nil
 -- automatic announcement: focus flickers while Max settles after walking.
 M.REPEAT_GAP=3
 local last_spoken_address,last_spoken_at=nil,-math.huge
+local album_lost_at
 M.clock=os.clock
+-- The bird can take off about a second after its Photo button appears.
+-- Give the button first, using the game's slot and localized action.
+function M.fence_bird(id)
+    return type(id)=="string" and id:match("E4_6A_OldFarm_LD:PersistentLevel%.LiSInteractionActor_Bird01_1$")~=nil
+end
 -- Announces the focused object (called by facing as well as on change).
-function M.announce(controller)
+function M.announce(controller,automatic)
     local f=M.focused(controller)
     if not f then return false end
     local actions=M.offered(f)
@@ -172,24 +178,45 @@ function M.announce(controller)
     end
     local labels={};for _,a in ipairs(actions) do labels[#labels+1]={label=a.label,slot=a.slot} end
     local text=M.announce_text(object_name(f),labels)
+    local quick=false
+    if automatic and #actions==1 and actions[1].name=="Photo01" then
+        local ok,id=pcall(function()return f:GetFullName()end)
+        if ok and M.fence_bird(id) then
+            quick=true
+            text=M.text("barn_photo_action",{index=M.key_name(1,actions[1].slot),label=actions[1].label})
+        end
+    end
     -- Any announcement (automatic or from facing) starts the repeat gap, so the
     -- automatic check does not say the same object again right after facing.
     pcall(function()last_spoken_address,last_spoken_at=f:GetAddress(),M.clock()end)
-    M.say(text)
+    M.say(text,automatic,quick)
     M.log("focus_announce spoken="..text)
     return true
 end
 -- Called regularly while the player has control.
-function M.tick(controller)
+function M.tick(controller,world)
     local f,open=M.focused(controller)
     local address=nil;if f then pcall(function()address=f:GetAddress()end) end
     if address==last_address and open==last_open then return end
+    -- At the dresser Max's idle sway repeatedly closes and reopens
+    -- the same album buttons. At rest the popup can be absent for
+    -- three seconds at a time. Look and the return pan take over five.
+    if world=="E4_2B" and last_open and last_address==last_spoken_address then
+        album_lost_at=M.clock()
+    end
     last_address,last_open=address,open
     if f and open then
         local now=M.clock()
-        if address==last_spoken_address and now-last_spoken_at<M.REPEAT_GAP then return end
+        if address==last_spoken_address then
+            if now-last_spoken_at<M.REPEAT_GAP then return end
+            if world=="E4_2B" and album_lost_at and now-album_lost_at<4 then
+                local ok,id=pcall(function()return f:GetFullName()end)
+                if ok and id:match("E4_2B_Garage_LD:PersistentLevel%.LiSInteractionActor_PhotoAlbum_2$") then return end
+            end
+        end
+        album_lost_at=nil
         last_spoken_address,last_spoken_at=address,now
-        M.announce(controller)
+        M.announce(controller,true)
     end
 end
 -- Triggers action slot n (1-based) on the focused object.
@@ -225,5 +252,9 @@ function M.trigger(controller,n)
     if not ok then M.say(M.text("focus_failed"));return false end
     return true
 end
-function M.reset()last_address,last_open=nil,nil;last_spoken_address,last_spoken_at=nil,-math.huge end
+function M.reset()
+    last_address,last_open=nil,nil
+    last_spoken_address,last_spoken_at=nil,-math.huge
+    album_lost_at=nil
+end
 return M

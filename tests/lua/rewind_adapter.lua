@@ -74,6 +74,16 @@ focused=true;menu=true;rt:tick(.1);check(muted and #audio==1,'Menu blocks audio 
 sample=N.parse('r2 3 1 101 4 0 0 0 0 0 0 0 0 0 0 0');rt:tick(.15)
 check(muted and #audio==1,'Invalid timeline still silences competing control cues using revalidated state')
 identity=false;rt:tick(.2);check(not muted,'Lost world cancels the session')
+identity,menu=true,false
+sample=N.parse(packet)
+sample.state=2
+check(rt:tick(.25) and not muted,'Native scripted freeze is distinct from an active rewind')
+focused=false
+check(not rt:tick(.3),'Lost focus does not start a freeze description')
+focused=true;sample.valid=false
+check(not rt:tick(.35),'Unknown timeline cannot establish the visual freeze')
+sample.valid=true;sample.state=4
+check(not rt:tick(.4) and muted,'Quick Undo ends the freeze')
 -- Run the actual registered game-thread loop, not just a helper it might never
 -- reach. No game or native input is involved in this fake environment.
 local file=assert(io.open('src/main.lua'));local main=file:read('*a');file:close()

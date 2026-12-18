@@ -1,6 +1,6 @@
 -- Decides what to speak from successive menu snapshots. Game-independent, so it
 -- is covered by the offline tests. A snapshot is {screen=id, index=n, label=s,
--- value=s or nil, key=s or nil, context=s or nil}, or nil when no readable menu is on screen.
+-- value, key, context and photo optional}, or nil between readable menus.
 -- * Moving to another screen or option speaks "label, value" (or just label).
 -- * The same option's value changing (for example A/D on a setting) speaks
 --   only the new value, so changing a setting doesn't repeat its name.
@@ -23,9 +23,10 @@ local function ident(s)return s.key or s.label end
 -- Full readout of the current state, for rereading on request.
 function M:current()
     if not self.screen or self.label==nil or self.label=="" then return nil end
-    return join(self.label,self.value)
+    return join(join(self.label,self.value),self.photo)
 end
 function M:update(s)
+    self.photo=s and s.photo or nil
     if not s or not s.screen then
         self.screen,self.index,self.label,self.value,self.key=nil,nil,nil,nil,nil
         self.rows,self.silent=nil,nil
@@ -51,7 +52,11 @@ function M:update(s)
     if new_screen and s.entry_interrupt==false then interrupt=false end
     -- A screen heading (such as the episode shown) leads the readout when the
     -- screen or its subject changes.
-    if new_screen and s.context and s.context~="" then return join(s.context,join(s.label,s.value)),false,interrupt end
+    -- Read the selected action before the episode art, and preserve the
+    -- action alone while moving between Continue, Collectible and Restart.
+    if new_screen and s.context and s.context~="" then
+        return join(join(s.context,join(s.label,s.value)),s.photo),false,interrupt
+    end
     -- Compound controls (consent checkboxes/OK): full context on entry, only
     -- changed rows afterwards. current()/manual reread retain the full state.
     if not new_screen and s.rows and previous_rows then
@@ -62,9 +67,12 @@ function M:update(s)
         if delta then return delta,false,interrupt end
     end
     if same_label then
+        -- A collectible count may appear after the title and artwork.
+        if s.photo and not s.context then interrupt=false end
         if s.value==nil or s.value=="" then return s.label,false,interrupt end
         return s.value,false,interrupt
     end
+    if s.photo and not s.context then return self:current(),false,interrupt end
     return join(s.label,s.value),false,interrupt
 end
 return M

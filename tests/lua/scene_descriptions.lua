@@ -229,7 +229,8 @@ do
     local heard,language='', 'en'
     scanner.say=function(text)heard=text end
     scanner.language=function()return language end
-    local previous_area=sources.area
+    local previous_area,previous_position,previous_yard=sources.area,sources.position,sources.junkyard
+    sources.position,sources.junkyard=nil,nil
     local blackwell=require('scanner.blackwell')
     local location='E1_5B_Garden_LD'
     sources.collect=function()
@@ -250,7 +251,8 @@ do
     check(heard:find('backyard',1,true),'returning to a room restores its description')
     local settings=require('descriptions.rooms')
     check(settings.objects==nil,'room settings do not absorb object-specific descriptions')
-    for _,catalogue in ipairs({'descriptions.episode1_rooms','descriptions.episode2_rooms','descriptions.episode3_rooms'}) do
+    for _,catalogue in ipairs({'descriptions.episode1_rooms','descriptions.episode2_rooms',
+        'descriptions.episode3_rooms','descriptions.episode4_rooms'}) do
         local names={}
         for key,text in pairs(require(catalogue)) do
             if type(text)=='string' then names[#names+1]=key end
@@ -279,6 +281,56 @@ do
     local desk={id='PersistentLevel.LiSInteractionActor_Desk_3',sublevel=blackwell.office}
     local detail=require('descriptions.world_looks').describe(desk,player)
     check(detail and detail:find('reception desk',1,true),'desk search describes reception')
+    -- Room identity can change without loading a new floor. The scanner
+    -- still works in the junkyard, even with no interaction to select.
+    location='E4_8B_SwimPool_LD'
+    sources.position=position
+    local manual={}
+    scanner.on_setting=function(room) manual[#manual+1]=room end
+    position.X,position.Y=2723,-3922
+    scanner.command('describe')
+    check(heard:find(settings.E4_8B_Cloakroom_LD,1,true),'Home starts at coat check')
+    position.X,position.Y=1953,-2812
+    scanner.command('describe')
+    check(heard:find(settings.E4_8B_Pool_LD,1,true),'Home follows Max onto the deck')
+    scanner.command('describe')
+    check(not heard:find(settings.E4_8B_Pool_LD,1,true),'only one deck setting')
+    check(table.concat(manual,',')=='E4_8B_Cloakroom_LD,E4_8B_Pool_LD',
+        'only readings that include a setting notify the room-entry reader')
+    local prior_visit=sources.visit
+    sources.visit="E4_8B:101:202"
+    scanner.command('describe')
+    check(heard:find(settings.E4_8B_Pool_LD,1,true),'Home on a reloaded checkpoint repeats its setting')
+    scanner.command('describe')
+    check(not heard:find(settings.E4_8B_Pool_LD,1,true),'same visit stays brief')
+    sources.visit=prior_visit
+    local with_objects=sources.collect
+    sources.collect=function()sources.room=nil;return {} end
+    sources.junkyard={tagged=false}
+    position.X,position.Y,position.Z=-1152,2208,144
+    scanner.command('describe')
+    check(heard==settings.E4_9B_Hideout_LD,'Home without a selected object in the hut')
+    heard=nil
+    scanner.command('describe')
+    check(heard==settings.E4_9B_Hideout_LD,'Home repeats the hut when the object list is empty')
+    position.X=0
+    scanner.command('describe')
+    check(heard==settings.E4_9B_Junkyard_LD,'Home outside the hut')
+    heard=nil
+    scanner.command('describe')
+    check(heard==settings.E4_9B_Junkyard_LD,'Home repeats the yard without an object')
+    position.X=-1152
+    sources.junkyard.tagged=true
+    scanner.command('describe')
+    check(heard==settings.E4_9B_HideoutTagged_LD,'Home includes the threat if Max left her name')
+    sources.collect=function()return {{id='target',label='Junkyard hideout',kind='goal',pos=position}} end
+    scanner.command('next')
+    check(not heard:find('GONNA DIE',1,true),'cycling landmarks does not read the wall')
+    scanner.command('describe')
+    check(heard:find('Junkyard hideout',1,true) and heard:find(settings.E4_9B_HideoutTagged_LD,1,true),
+        'Home at a landmark still reads the current setting')
+    sources.collect,sources.position,sources.junkyard=with_objects,previous_position,previous_yard
+    position.X,position.Z=0,0
     position.Y=0
     sources.area=previous_area
     location='E2_2A_Diner_LD';language='fr';scanner.command('describe')
@@ -345,7 +397,7 @@ do
     local src={room=b.office,collect=function()end}
     local heard,quiet={},true
     local env=setmetatable({
-        room_tick=0,game_language='en',playable=function()return true end,
+        room_tick=0,game_language='en',playable=function()return true end,rooms=require("scanner.rooms"),
         scene_descriptions={},cutscenes={},choices={options=function()end},
         l10n={text=function(key)return key end},log=function()end,
         say=function(line)heard[#heard+1]=line end,
@@ -356,8 +408,12 @@ do
         end,
     },{__index=_G})
     local step=assert(load(main:sub(first,last-1),'room announcement','t',env))
+    env.scanner={}
+    local callback=assert(main:find('scanner.on_setting=function',1,true))
+    local stop=assert(main:find('autowalk.say=',callback,true))
+    assert(load(main:sub(callback,stop-1),'scanner setting','t',env))()
     local function read(y)
-        src.area=b.area(src.room,{Y=y})
+        if src.room~='E4_6A_OldFarm_LD' then src.area=b.area(src.room,{Y=y}) end
         for i=1,4 do step() end
     end
     read(-2119);read(-2518)
@@ -371,6 +427,107 @@ do
     check(heard[#heard]~=settings[b.office],'pending office setting discarded on exit')
     read(-1898);read(-1898);read(-1898)
     check(heard[#heard]==settings[b.office] and heard[#heard-1]~=settings[b.office],'office setting on stable entry only')
+    src.room='E4_8B_SwimPool_LD'
+    src.position={X=2723,Y=-3922,Z=82}
+    read()
+    local before=#heard
+    env.scanner.on_setting('E4_8B_Cloakroom_LD')
+    read();read()
+    check(#heard==before,'first Home at coat check cancels a duplicate automatic entry')
+    src.position={X=1118,Y=-2207,Z=82}
+    read();read()
+    check(heard[#heard]==settings.E4_8B_MenToilets_LD,'party entry follows the position within SwimPool')
+    src.position={X=1050,Y=-4460,Z=82}
+    read()
+    src.position={X=-760,Y=-3950,Z=82}
+    read();read()
+    check(heard[#heard]==settings.E4_8B_VIP_LD and heard[#heard-1]==settings.E4_8B_MenToilets_LD,
+        'crossing the deck briefly does not queue a stale setting')
+    src.visit='E4_8B:2:4'
+    before=#heard
+    read();read();read()
+    check(#heard==before+1 and heard[#heard]==settings.E4_8B_VIP_LD,'checkpoint reload repeats setting once')
+    src.visit='E4_8B:3:8'
+    env.scanner.on_setting('E4_8B_VIP_LD',nil,src.visit)
+    read();read()
+    check(#heard==before+1,'early Home prevents duplicate setting after checkpoint reload')
+    src.room=nil
+    src.position={X=-1152,Y=2208,Z=145}
+    src.junkyard={tagged=true}
+    quiet=false
+    read();read()
+    check(heard[#heard]==settings.E4_8B_VIP_LD,'the hut waits through Max reacting to the rat')
+    quiet=true;read()
+    check(heard[#heard]==settings.E4_9B_HideoutTagged_LD,'the hut can speak without a floor vote')
+    src.junkyard=nil
+    src.room='E4_3B_LivingRoom_LD'
+    before=#heard
+    read();read();read()
+    check(#heard==before,'downstairs can report playable before David comes into view')
+    env.scene_descriptions.active=true
+    env.playable=function()return false end
+    read()
+    env.scene_descriptions.active=false
+    env.playable=function()return true end
+    read();read();read()
+    check(#heard==before,'the doorway scene resets the living room delay')
+    read()
+    check(#heard==before+1 and heard[#heard]==settings.E4_3B_LivingRoom_LD,'after the driveway clears')
+    src.room='E4_5B_CampusB_LD'
+    read()
+    before=#heard
+    env.scene_descriptions.active=true
+    env.playable=function()return false end
+    read()
+    env.scene_descriptions.active=false
+    env.playable=function()return true end
+    read();read()
+    quiet=false
+    read()
+    check(#heard==before,'courtyard waits past the opening for the delayed objective line')
+    quiet=true;read();read()
+    check(#heard==before+1 and heard[#heard]==settings.E4_5B_CampusB_LD,'courtyard follows Max once')
+    src.room='E4_8B_SwimPool_LD'
+    src.position={X=2706,Y=-3704,Z=90}
+    read();read()
+    quiet=false
+    read()
+    check(#heard==before+1,'pool gives the later objective time to start')
+    quiet=true;read()
+    check(heard[#heard]==settings.E4_8B_Pool_LD,'pool follows the objective')
+    for _,sample in ipairs({{'E4_2B_Garage_LD',3},{'E4_2B_LivingRoom_LD',2},{'E4_8B_SwimPool_LD',2}}) do
+        src.room=sample[1]
+        src.position={X=2803,Y=-4052,Z=83}
+        before=#heard
+        for i=1,sample[2] do read() end
+        quiet=false;read();read()
+        check(#heard==before,'late dialogue takes priority in '..src.room)
+        quiet=true;read()
+        check(heard[#heard]==settings[env.rooms.setting_room(src)],'room description follows in '..src.room)
+    end
+    src.room,src.area='E4_6A_OldFarm_LD','barn_inside'
+    read();read()
+    before=#heard
+    src.area='barn_outside';read()
+    src.area='barn_inside';read();read()
+    check(#heard==before,'brief camera displacement at the padlock cannot repeat the barn')
+    src.area='barn_platform';read();read()
+    check(heard[#heard]==settings.E4_6A_BarnPlatform,'a real climb changes the setting')
+    src.area='barn_loft';read();read()
+    before=#heard
+    src.area='barn_outside';read()
+    src.area='barn_inside';src.below_loft=true;quiet=false
+    read();read()
+    check(#heard==before,'the warning waits through the end of the motor scene')
+    quiet=true;read();read()
+    check(#heard==before+1 and heard[#heard]==settings.E4_6A_BarnBelowLoft,
+        'the unexpected drop gets one description in place of a normal landing')
+    src.below_loft=nil
+    src.area='barn_loft';read();read()
+    src.area='barn_platform';read();read()
+    src.area='barn_inside';read();read()
+    check(#heard==before+4 and heard[#heard]==settings.E4_6A_BarnInside,
+        'the regular descent still describes the barn floor')
 end
 local start=assert(main:find('local beat=0',1,true));local finish=assert(main:find('-- Development test session',start,true))
 local callback,ticks,cancels,errors=nil,0,0,{}

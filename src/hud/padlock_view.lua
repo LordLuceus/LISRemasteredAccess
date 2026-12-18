@@ -81,6 +81,25 @@ local function field(owner, name)
     assert(value~=nil, why or 'uncached field unavailable')
     return value
 end
+-- The view's event graph gets the background for Image_Lock from this
+-- inherited native getter. Never look up the Blueprint image or its brush.
+local function background(view)
+    local texture=view:GetCurrentTexture()
+    binding(texture)
+    assert(texture:IsA('/Script/Engine.Texture2D'), 'unexpected lock background')
+    return texture:GetFullName()
+end
+-- Submission can hide or replace the dials. Only ask the callback's own
+-- live view for the texture, without opening a reflected field scope.
+function M.current_texture(view,id)
+    if active or not integer(id) or id<=0 then return end
+    local ok,path=pcall(function()
+        binding(view)
+        if view:GetAddress()~=id or view:GetClass():GetFName():ToString()~=VIEW then return end
+        return background(view)
+    end)
+    if ok and type(path)=='string' then return path end
+end
 function M.snapshot(view)
     if active then return false, 'nested padlock callback' end
     active = {view=view, digits={}, thread=coroutine.running()}
@@ -111,7 +130,14 @@ function M.snapshot(view)
         -- Before SpawnDigits the array can be empty while Digit still holds its
         -- class default. The reducer clears that not-yet-open snapshot silently.
         assert(integer(selected) and (count==0 or (selected>=-1 and selected<count)), 'invalid dial selection')
-        return {id=id, digits=digits, selected=selected}
+        local snapshot={id=id, digits=digits, selected=selected}
+        if count>0 then
+            -- An unavailable or unrecognized background must not cost the
+            -- player the live digits or the existing selection readout.
+            local found,path=pcall(background,view)
+            if found and type(path)=='string' then snapshot.texture=path end
+        end
+        return snapshot
     end)
     local id = active.id
     active = nil

@@ -10,7 +10,7 @@ local modules={'hud.padlock_view','hud.padlock'}
 local loaded={};for _,k in ipairs(modules)do loaded[k]=package.loaded[k];package.loaded[k]=nil end
 local files,meta={},{}
 local address=10000
-local forbidden={DigitWidgets_Array=true,TextBlock_Digit=true,Digit=true}
+local forbidden={DigitWidgets_Array=true,TextBlock_Digit=true,Digit=true,Image_Lock=true,Brush=true}
 local ordinary,indexreads=0,0
 local function object(methods,fields,addr)
     local u=assert(io.tmpfile());files[#files+1]={u,debug.getmetatable(u)};u:close()
@@ -62,7 +62,13 @@ local function fixture(options)
             GetText=function()if opts.partial and i==2 then error('caption unavailable')end;return fname(values[i])end})
         children[i]=object({GetClass=function()return bc end,IsA=function(n)return not opts.badchild and n=='/Script/UMG.Widget'end})
     end
-    view=object({GetClass=function()return vc end},nil,8000)
+    view=object({GetClass=function()return vc end,
+        GetCurrentTexture=function()
+            calls.background=(calls.background or 0)+1
+            if not opts.texture then error('background unavailable') end
+            return object({IsA=function(kind)return not opts.other and kind=='/Script/Engine.Texture2D' end,
+                GetFullName=function()return opts.texture end})
+        end},nil,8000)
     local array=object({type=function()return 'TArray'end,GetArrayNum=function()return opts.length or #values end},children)
     provider=function(owner,name)
         local a,p,offset,kind=_G[root](owner,name)
@@ -89,9 +95,21 @@ local function run()
     local ok,s,id=R.snapshot(view)
     check(ok and s.id==8000 and id==8000,'validated numeric owner')
     check(table.concat(s.digits)== '0472' and s.selected==-1,'copies digits and native unselected state')
+    check(s.texture==nil,'missing native background does not block the digit reader')
     check(calls.DigitWidgets_Array==1 and calls.TextBlock_Digit==4 and calls.Digit==1,'all three reflected fields')
     local function scalars(t)for _,v in pairs(t)do check(type(v)~='userdata','snapshot retains no wrapper');if type(v)=='table'then scalars(v)end end end
     scalars(s)
+    opts.texture='Texture2D /Game/Test/Screen.Screen'
+    ok,s=R.snapshot(view)
+    check(ok and s.texture==opts.texture,'copies just the native background identity')
+    scalars(s)
+    check(not R.current_texture(view,9000) and calls.background==2,'old view does not query the texture')
+    check(R.current_texture(view,id)==opts.texture and calls.background==3 and calls.DigitWidgets_Array==2,
+        'owned result reads only the native getter')
+    opts.other=true
+    check(not R.current_texture(view,id),'result rejects a texture of the wrong type')
+    ok,s=R.snapshot(view)
+    check(ok and s.texture==nil and table.concat(s.digits)=='0472','rejects a texture of the wrong type')
     check(not pcall(_G[root],view,'Digit'),'successful snapshot releases scope')
     local stale=props.DigitWidgets_Array
     fixture({values={'9','8'},selected=1}) -- same raw view/class addresses, different current descriptors
@@ -104,7 +122,12 @@ local function run()
         {textkind='IntProperty'},{offset=0},{classname='OtherView'},{badchild=true},{badcaption=true},
         {partial=true},{values={'1','12'}},{values={'x'}},{selected=4},{selected=-2},{selected=.5},
         {length=17},{length=-1},{length=1.5},{reflected=true},{scalarbinding='IntProperty'},{missing=true},{depth=17}})do fixture(case);rejected('invalid snapshot rejected')end
-    for _,flag in pairs(_G.EObjectFlags)do fixture();meta[view].flags=flag;rejected('unsafe owner flags')end
+    for _,flag in pairs(_G.EObjectFlags)do
+        fixture();meta[view].flags=flag;rejected('unsafe owner flags')
+        check(not R.current_texture(view,id) and not calls.background,'result rejects unsafe owner flags')
+    end
+    fixture({classname='OtherView'})
+    check(not R.current_texture(view,id) and not calls.background,'result rejects other classes')
     fixture();meta[view].valid=false;rejected('invalid owner')
     fixture();meta[view].address=0;rejected('zero owner address')
     fixture();meta[children[2]].valid=false;rejected('invalid child')
@@ -128,6 +151,7 @@ local function run()
         if not once then
             once=true
             check(not R.snapshot(view),'nested snapshot rejected')
+            check(not R.current_texture(view,id) and not calls.background,'nested result rejected')
             local changed,result=pcall(R.configure,original);check(not changed or not result,'configure during scope rejected')
             local co=coroutine.create(function()return pcall(_G[root],owner,name)end)
             local resumed,accepted=coroutine.resume(co);check(resumed and not accepted,'foreign coroutine resolver rejected')
@@ -162,6 +186,18 @@ local function run()
     hooks.OpenMenuImplementable(view);check(not P.active(),'pre-spawn empty view remains inactive')
     fixture({values={},selected=0});hooks.OpenMenuImplementable(view)
     check(not P.active() and P.due()==nil,'class-default selection before SpawnDigits does not announce failure')
+    check(not calls.background,'an uninitialized view never queries the current background')
+    local path='Texture2D /Game/Packages/Gameplay/Journey/TX_Picklock_E4/'
+    fixture({texture=path..'E4_3C_EnterPin.E4_3C_EnterPin'})
+    hooks.SpawnDigits(view)
+    check(calls.background==1 and P.current():find('padlock_pin',1,true),'live view supplies the PIN background')
+    opts.texture=path..'E4_3C_EnterPin_Fail.E4_3C_EnterPin_Fail'
+    P.check_presence()
+    check(calls.background==1 and calls.DigitWidgets_Array==1,'presence reads neither the getter nor the fields')
+    hooks.Apply(view)
+    check(calls.background==2 and P.due()=='padlock_pin_incorrect','submission callback observes a changed background')
+    check(calls.DigitWidgets_Array==1 and calls.TextBlock_Digit==4 and calls.Digit==1,'submission skips hidden digits')
+    hooks.Exit(view)
     fixture();check(P.configure_reader(provider),'callback provider configured')
     hooks.SpawnDigits(view);now=.11
     local speech=P.due();check(speech and speech:find('0, 4, 7, 2',1,true),'first opening reads current fields')

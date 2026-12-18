@@ -39,7 +39,10 @@ local function point(p)return {X=p.X,Y=p.Y,Z=p.Z}end
 local function feet(pawn)
     local c=pawn.CapsuleComponent;local p=point(c:K2_GetComponentLocation());p.Z=p.Z-c:GetScaledCapsuleHalfHeight();return p
 end
-local function speak(key,params)if key=="" then return end;M.say(M.text(key,params))end
+local function speak(key,params,entry)
+    if key=="" then return end
+    M.say(M.text(key,params),key=="walk_arrived",key,entry and entry.id)
+end
 -- Room ways use normal object navigation, but proximity is not room arrival.
 local function in_room(controller,pawn,entry,position)
     if not entry.way_room then return true end
@@ -242,7 +245,7 @@ local function start_offmesh(controller,pawn,entry,target,why,quiet,recovery_gua
                         local w=plan.new(entry.name,{p.closest_waypoints[#p.closest_waypoints]});w:next_leg()
                         local outcome=w:leg_result(result,remaining)
                         room_outcome(outcome,controller,pawn,entry,result)
-                        if outcome.say then speak(outcome.say,outcome.params) end
+                        if outcome.say then speak(outcome.say,outcome.params,entry) end
                         return
                     end
                     local d=p.closest_d;pcall(function()local f=feet(pawn);d=math.sqrt((f.X-target.X)^2+(f.Y-target.Y)^2)end)
@@ -271,7 +274,7 @@ local function start_offmesh(controller,pawn,entry,target,why,quiet,recovery_gua
                 if guide_chain then speak("guide_next",{name=guide_chain.step_name,index=guide_chain.step,count=guide_chain.steps});return end
                 if instead then speak(instead);return end
             end
-            if outcome.say then speak(outcome.say,outcome.params) end
+            if outcome.say then speak(outcome.say,outcome.params,entry) end
         end,accept)
     end)
     return true
@@ -550,7 +553,7 @@ function M.tick()
             emit("jump_end result="..tostring(reason))
             if reason=="cancelled" then speak("walk_stopped")
             elseif reason=="cinematic_movement_track" or reason=="input_ignored" then
-                speak("walk_arrived",{name=s.entry.name})
+                speak("walk_arrived",{name=s.entry.name},s.entry)
             else speak("walk_blocked",{name=s.entry.name}) end
         end,function()return false end,near)
         return
@@ -622,7 +625,7 @@ function M.tick()
         if guide_chain then speak("guide_next",{name=guide_chain.step_name,index=guide_chain.step,count=guide_chain.steps});return end
         if instead then speak(instead);return end
     end
-    if outcome.say then speak(outcome.say,outcome.params) end
+    if outcome.say then speak(outcome.say,outcome.params,s.entry) end
 end
 -- Starts the walk to the next guide step queued by an arrival. Called on
 -- the game-thread loop (never from inside the walk that just ended).

@@ -161,6 +161,54 @@ P.lookup=function() return 'A silent photograph.' end
 P.automatic(page);event('Tick');local prior_stops=stopped
 P.automatic({id=page.id,index=1,count=2,reading=false})
 check(stopped==prior_stops+1,'turning a silent page stops its description before the next voice line')
+-- Exercise the reader, real owned speech queue and widget callback together.
+-- Queueing a line under a different owner would stop an image mid-sentence.
+do
+    P.cancel()
+    local calls,stops={},0
+    local dll={
+        lisr_speak=function(text,interrupt)calls[#calls+1]={text,interrupt};return true end,
+        lisr_stop=function()stops=stops+1 end,
+        lisr_status=function()return 'test' end,
+    }
+    local env=setmetatable({package={loadlib=function(_,id)return dll[id]end},print=function()end},{__index=_G})
+    local speech=assert(loadfile('src/core/speech.lua','t',env))()
+    local viewer=assert(loadfile('src/hud/viewer.lua'))()
+    local last_owner
+    local function say(text,interrupt,owner)
+        last_owner=owner
+        return speech.say(text,interrupt,owner)
+    end
+    local reader=require('descriptions.reader').new(viewer,P,say,function()end,function()
+        if speech.has_owner() then return last_owner end
+    end)
+    P.on_described,P.on_close=reader.described,reader.closed
+    P.say=function(text,owner)say(text,true,owner) end
+    P.stop=speech.stop_owned
+    local function observe(text)
+        state.text=text
+        reader.step({id=state.id,index=1,count=1,text=text,reading=false,key='1:'..text})
+    end
+    state.count,state.index=1,0
+    observe('');event('Tick')
+    check(speech.has_owner() and #calls==1 and calls[1][1]=='A silent photograph.','automatic description owns speech')
+    observe('Native text.');observe('Native text.')
+    check(stops==0 and #calls==2 and calls[2][1]=='picture_has_text' and not calls[2][2] and speech.has_owner(),
+        'late text availability queues once behind the automatic description without cutting it off')
+    reader.step(nil)
+    check(stops==1 and not speech.has_owner(),'leaving the picture stops the announcement with its description')
+    observe('');event('Tick')
+    say('Help.',true)
+    observe('Native text.')
+    check(stops==2 and #calls==5 and not calls[5][2] and not speech.has_owner(),
+        'late text does not reclaim ownership and interrupt help')
+    reader.step(nil)
+    observe('');event('Tick')
+    local newer={}
+    say('Scene.',true,newer)
+    observe('Native text.');reader.step(nil)
+    check(stops==3 and #calls==7 and speech.stop_owned(newer),'a late notice and picture close leave newer narration alone')
+end
 print('Picture descriptions: '..n..' checks passed')
 StaticFindObject=old_find;RegisterHook=old_hook
 package.loaded['descriptions.picture']=nil

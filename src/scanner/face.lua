@@ -11,6 +11,7 @@ local M={}
 M.say=function(_)end
 M.log=function(_)end
 M.text=function(key,p)return key end
+M.controller=function()end
 -- 31 Oct (pool, Chloe 0.5 m away): each correction turned the camera only
 -- 5-10 degrees because the camera orbits Max, and a 60-degree turn to a close
 -- target ran out of corrections (8) still converging. Now: as many corrections
@@ -101,26 +102,27 @@ local function component(controller)
     end
 end
 -- Whether the game focuses this entry's object, and whether it is in reach.
-local function judge(controller,entry)
+local function judge(controller,address)
     local focused,in_reach=false,nil
     local c=component(controller)
-    if not c or not entry.actor then return false,nil end
+    if not c or not address then return false,nil end
     pcall(function()
         local f=c.ActorInteractionFocused
-        focused=valid(f) and f:GetAddress()==entry.actor:GetAddress()
+        focused=valid(f) and f:GetAddress()==address
     end)
     pcall(function()
         local list={}
         c.InnerZoneActorsCurrentlyActionable:ForEach(function(_,v)local ok,o=pcall(function()return v:get()end);if ok then list[#list+1]=o end end)
         in_reach=false
-        for _,o in ipairs(list) do if valid(o) and o:GetAddress()==entry.actor:GetAddress() then in_reach=true end end
+        for _,o in ipairs(list) do if valid(o) and o:GetAddress()==address then in_reach=true end end
     end)
     return focused,in_reach
 end
 -- Whether the game already lists the entry's object as within reach (its
 -- inner, actionable zone). nil when unknown.
 function M.in_reach(controller,entry)
-    local ok,_,r=pcall(judge,controller,entry)
+    if not entry.actor then return end
+    local ok,_,r=pcall(function()return judge(controller,entry.actor:GetAddress())end)
     if ok then return r end
 end
 -- Turns the camera toward the entry. Returns false when refused.
@@ -133,30 +135,38 @@ function M.start(controller,entry)
     end
     local rotation,location=request(controller,behaviour,entry.pos)
     M.log(string.format("face requested target=%s pitch=%.1f yaw=%.1f from=%.0f,%.0f,%.0f",entry.name,rotation.Pitch,rotation.Yaw,location.X,location.Y,location.Z))
-    pending={controller=controller,entry=entry,started=M.clock(),corrections=0,wait=M.SETTLE_TICKS,requested=rotation}
+    -- A level can unload while the camera is settling. Keep only scalar
+    -- observations here, never a controller, actor or native rotator.
+    local pos=entry.pos
+    pending={controller_id=controller:GetAddress(),world_id=controller:GetWorld():GetAddress(),
+        actor_id=entry.actor and entry.actor:GetAddress(),
+        center_view=entry.kind=="goal" and entry.center_view==true,
+        entry={name=entry.name,kind=entry.kind,pos={X=pos.X,Y=pos.Y,Z=pos.Z}},
+        started=M.clock(),corrections=0,wait=M.SETTLE_TICKS,
+        requested={Pitch=rotation.Pitch,Yaw=rotation.Yaw}}
     if M.watch then M.watch(controller,entry) end
     return true
 end
-local function finish(p,focused,in_reach,camera_ok)
+local function finish(p,focused,in_reach,camera_ok,controller)
     pending=nil
     local key,params=M.outcome(p.entry,focused,camera_ok,in_reach)
     if key then M.say(M.text(key,params))
-    elseif M.focused_announce then M.focused_announce(p.controller) end
+    elseif M.focused_announce then M.focused_announce(controller) end
     M.log(string.format("face result=%s corrections=%d secs=%.2f",tostring(key or "focused"),p.corrections,M.clock()-p.started))
 end
 -- Turn Max's body (yaw only) toward the entry. The rotation crosses into the
 -- game as the game's own FRotator (MakeRotator), never a Lua table.
-function M.turn_body(p)
+local function turn_body(controller,entry)
     local ok,err=pcall(function()
-        local pawn=p.controller.Pawn
+        local pawn=controller.Pawn
         local from=pawn:K2_GetActorLocation()
         local math_lib=StaticFindObject("/Script/Engine.Default__KismetMathLibrary")
-        local look=math_lib:FindLookAtRotation(from,p.entry.pos)
+        local look=math_lib:FindLookAtRotation(from,entry.pos)
         local before=pawn:K2_GetActorRotation().Yaw
         local r=math_lib:MakeRotator(0,0,look.Yaw)
         pawn:K2_SetActorRotation(r,false)
         local after=pawn:K2_GetActorRotation().Yaw
-        M.log(string.format("face body_turn target=%s yaw_before=%.1f yaw_after=%.1f wanted=%.1f",p.entry.name,before,after,look.Yaw))
+        M.log(string.format("face body_turn target=%s yaw_before=%.1f yaw_after=%.1f wanted=%.1f",entry.name,before,after,look.Yaw))
     end)
     if not ok then M.log("face body_turn_error="..tostring(err)) end
 end
@@ -164,16 +174,30 @@ end
 function M.tick()
     local p=pending
     if not p then return end
+    local ok,controller=pcall(function()
+        local c=M.controller()
+        if c and c:GetAddress()==p.controller_id and c:GetWorld():GetAddress()==p.world_id then return c end
+    end)
+    if not ok or not controller then
+        pending=nil
+        M.log("face cancelled reason=controller_changed")
+        return
+    end
     if p.wait>0 then p.wait=p.wait-1;return end
-    -- A goal has no interaction to focus: one turn is the whole job.
-    if p.entry.kind=="goal" or p.entry.kind=="exit" or not p.entry.actor then return finish(p,false,nil,true) end
-    local focused,in_reach=judge(p.controller,p.entry)
-    if not M.should_correct(p,focused,M.clock()) then return finish(p,focused,in_reach,true) end
-    local behaviour=behaviour_of(p.controller)
+    -- One turn suffices for navigation. Close landmarks on the ground
+    -- can leave the frame as the camera orbits. Settle on them using
+    -- camera feedback alone, without looking for an interaction.
+    local focused,in_reach
+    if not p.center_view then
+        if p.entry.kind=="goal" or p.entry.kind=="exit" or not p.actor_id then return finish(p,false,nil,true) end
+        focused,in_reach=judge(controller,p.actor_id)
+    end
+    if not M.should_correct(p,focused,M.clock()) then return finish(p,focused,in_reach,true,controller) end
+    local behaviour=behaviour_of(controller)
     if not behaviour then return finish(p,false,in_reach,false) end
-    local desired,location=look_at(p.controller,p.entry.pos)
+    local desired,location=look_at(controller,p.entry.pos)
     local actual=nil
-    pcall(function()local r=p.controller.PlayerCameraManager:GetCameraRotation();actual={Pitch=r.Pitch,Yaw=r.Yaw}end)
+    pcall(function()local r=controller.PlayerCameraManager:GetCameraRotation();actual={Pitch=r.Pitch,Yaw=r.Yaw}end)
     if not actual then return finish(p,false,in_reach,true) end
     local rotation,dyaw,dpitch=M.correct(p.requested,actual,desired)
     -- Aimed (within 1 degree) or at the camera's tilt limit: stop turning, but
@@ -186,11 +210,12 @@ function M.tick()
     if (math.abs(dyaw)<=1 and math.abs(dpitch)<=1) or limited or bouncing or p.holding then
         if bouncing and not p.holding then M.log(string.format("face pitch_bounce target=%s pitch=%.1f/%.1f",p.entry.name,actual.Pitch,p.last_actual.Pitch)) end
         if limited and not p.holding then M.log(string.format("face pitch_limit target=%s actual=%.1f wanted=%.1f",p.entry.name,actual.Pitch,desired.Pitch)) end
+        if p.center_view then return finish(p,false,nil,true) end
         -- The camera points at it and the game still has not focused it:
         -- turn Max's body to it too (31 Oct, Chloe at the pool: the camera
         -- converged to within a degree, 11 corrections, and nothing; her
         -- pop-up only came while walking, when the body turns). Once.
-        if not p.holding then M.turn_body(p) end
+        if not p.holding then turn_body(controller,p.entry) end
         p.holding=true
         return
     end

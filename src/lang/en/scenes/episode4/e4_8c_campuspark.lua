@@ -1,0 +1,16 @@
+return {
+    scene_e4_party_message = "Outside the pool, Chloe falls behind Max to check her phone.",
+    scene_e4_party_threat = "“Nathan”\n“glad you got one last look at rachel\nnobody will ever find her again after im done”",
+    scene_e4_party_flee = "They run beneath two moons.",
+    scene_e4_party_lights = "Floodlights glare over Blackwell's parking lot.",
+    scene_e4_party_debris = "An overturned traffic cone lies among scattered cups and cans.",
+    scene_e4_party_poster = "Posters by the steps read “END OF THE WORLD PARTY”.",
+    scene_e4_party_truck = "Chloe's pickup sits among the cars.",
+    scene_e4_party_skull = "Max reaches toward Chloe, then draws back. A skull hangs from the mirror. Chloe bends over the wheel.",
+    scene_e4_party_lap = "Chloe runs a hand over the gun in her lap.",
+    scene_e4_party_exit = "Chloe looks up from the gun.",
+    scene_e4_party_sky = "The students stare at two full moons, one slightly higher.",
+    scene_e4_party_arm = "Warren slips an arm around Max.",
+    scene_e4_party_selfie = "He takes a Polaroid selfie.",
+    scene_e4_party_goodbye = "They wave. Warren drinks from his red cup, one eye bruised. Max follows Chloe up the path.",
+}

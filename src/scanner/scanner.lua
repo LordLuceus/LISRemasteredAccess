@@ -25,14 +25,15 @@ local function viewpoint(c)
     local yaw=c:GetControlRotation().Yaw
     return {X=p.X,Y=p.Y,Z=p.Z},yaw
 end
-local described_room
+local described_room,described_visit
 local function setting_room()
-    return require("scanner.blackwell").setting_room(sources.room,sources.area)
+    return require("scanner.rooms").setting_room(sources)
 end
 local function refresh(c)
     local player=viewpoint(c)
     local entries=sources.collect(c)
-    if described_room~=setting_room() then described_room=nil end
+    if described_visit~=sources.visit or described_room~=setting_room() then described_room=nil end
+    described_visit=sources.visit
     return list:update(entries,player)
 end
 -- Once per room, on the first readout there: how many objects the room filter
@@ -78,9 +79,14 @@ function M.command(cmd,expected_id,repeat_request)
             if e and not expected_id and M.request_world_look and M.request_world_look(e,c,reread_world_object) then return true end
             local descriptions=require("descriptions.episode1_rooms")
             local room=setting_room()
-            if room and room~=described_room then
+            -- In the night junkyard there are only location markers.
+            -- Repeat the current setting with or without a selected goal.
+            if room and (room~=described_room or sources.junkyard) then
                 setting=require("descriptions.rooms")[room]
-                if setting then described_room=room end
+                if setting then
+                    described_room=room
+                    if M.on_setting then M.on_setting(room,sources.area,sources.visit) end
+                end
             end
             local objects=e and descriptions.objects[e.sublevel]
             local detail=objects and objects[e.id:match("PersistentLevel%.([^%.]+)$")]

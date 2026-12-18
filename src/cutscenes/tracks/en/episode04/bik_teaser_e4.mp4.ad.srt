@@ -1,0 +1,23 @@
+1
+00:00:01,450 --> 00:00:01,940
+A red binder labeled "KATE" lies beside a portrait marked "Kate Marsh".
+
+2
+00:00:05,900 --> 00:00:06,350
+Pill bottles, a drink, a syringe and a vial sit on the glass table.
+
+3
+00:00:13,350 --> 00:00:13,950
+A gloved hand lifts the syringe.
+
+4
+00:00:18,800 --> 00:00:19,550
+The syringe fills with liquid from the vial.
+
+5
+00:00:27,300 --> 00:00:27,950
+The figure turns, syringe in hand.
+
+6
+00:00:31,650 --> 00:00:32,400
+Lightning forks beside a huge tornado.

@@ -121,8 +121,16 @@ register("E1_6A", "scene_choice_cliff_police",
 
 require("cutscenes.episode2_choices")(register)
 require("cutscenes.episode3_choices")(register)
+require("cutscenes.episode4_choices")(register)
 
-function M.key(controller, options)
+-- Only copy scalar identity. A failed address read between replies does
+-- not imply a different visit to the same map.
+local function visit_id(world, player)
+    local level, controller = world:GetAddress(), player:GetAddress()
+    if level and controller then return tostring(level)..":"..tostring(controller) end
+end
+
+function M.key(controller, options, previous, topics, last_visit)
     if not options then return nil end
     local labels = {}
     for i, option in ipairs(options) do labels[i] = option.text end
@@ -134,7 +142,7 @@ function M.key(controller, options)
         if not diner_key then return nil end
     end
 
-    local ok, key, world_name = pcall(function()
+    local ok, key, world_name, visit = pcall(function()
         local player = controller()
         if not player or not player:IsValid() then return nil end
         local language = player:GetCurrentLanguage()
@@ -143,11 +151,19 @@ function M.key(controller, options)
         local world = player:GetWorld()
         if world:IsValid() then
             local name=world:GetFName():ToString()
-            if levels then return levels[name],name end
-            if name == "E3_6B" then return diner_key,name end
+            local valid, id = pcall(visit_id, world, player)
+            if not valid then id=nil end
+            if id and last_visit and id~=last_visit then previous,topics=nil,nil end
+            if levels then
+                local shot = levels[name]
+                -- Some follow-up menus offer the same topics to several speakers.
+                if type(shot) == "function" then shot = shot(previous, topics, labels) end
+                return shot,name,id
+            end
+            if name == "E3_6B" then return diner_key,name,id end
         end
     end)
-    if ok then return key,world_name end
+    if ok then return key,world_name,labels,visit end
 end
 
 return M

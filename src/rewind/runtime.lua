@@ -36,6 +36,8 @@ function M:tick(now)
         self.last_status=status;self.o.log('rewind_state '..status)
     end
     if cue then self.o.log('rewind_cue='..cue)end
+    -- A scripted freeze can replace a shot before the player starts rewinding.
+    return allowed and frame.valid and frame.state==2
 end
 function M:cancel()self.feedback:update(nil,false,0)end
 return M

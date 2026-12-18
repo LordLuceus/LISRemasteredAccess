@@ -1,7 +1,7 @@
 -- Picture mode describes the image; the game's Read mode reads its native text.
 -- All input is a scalar snapshot. No engine objects or new native Read path.
 local M={}
-function M.new(viewer,picture,say,log)
+function M.new(viewer,picture,say,log,current_owner)
     local last_key,last_id=nil,nil
     local described=nil
     local reader={}
@@ -9,8 +9,8 @@ function M.new(viewer,picture,say,log)
         if id==last_id then last_key=nil;last_id=nil end
         if described and described.id==id then described=nil end
     end
-    function reader.described(id,index,reading,has_text)
-        described={id=id,index=index,reading=reading,has_text=has_text}
+    function reader.described(id,index,reading,has_text,owner)
+        described={id=id,index=index,reading=reading,has_text=has_text,owner=owner}
     end
     local function native_text(page)
         picture.cancel()
@@ -37,7 +37,12 @@ function M.new(viewer,picture,say,log)
             -- Native text can finish loading after the picture. Announce its
             -- availability, not the transcription while still in picture mode.
             if viewer.body(page.text) and not previous.has_text then
-                say(viewer.text('picture_has_text'),false)
+                -- A different owner would cut off the description even when
+                -- queueing. Never reclaim speech from a newer announcement.
+                local owner=current_owner and current_owner()
+                if not owner or owner==previous.owner then
+                    say(viewer.text('picture_has_text'),false,owner)
+                end
             end
         elseif not already_described and not picture.automatic(page) then
             -- An unidentified picture still advertises its native Read text,

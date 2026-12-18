@@ -16,6 +16,59 @@ function M.area(p)
     return "barn_inside"
 end
 
+-- Photo tests BirdPhotoFail but the flight sets BirdFailPhoto. The
+-- registered actor follows the bird's head, over 50 m beyond the yard.
+-- Keep the post as a landmark, with the original approach for rewind.
+function M.perch(entries,text,read,hide_post)
+    for i,e in ipairs(entries) do
+        if e.sublevel==M.room and e.kind=="interaction" and e.pos
+            and e.id:match("PersistentLevel%.LiSInteractionActor_Bird01_1$") then
+            local post={X=-346,Y=-1137,Z=416}
+            if read("E4_6A_OldFarm_BirdFailPhoto")==true then
+                if hide_post then table.remove(entries,i);return end
+                entries[i]={kind="goal",id="barn_perch",label=text("goal_e4_perch"),
+                    description_room=M.room,description_actor="LiSInteractionActor_Bird01_1",
+                    pos=post,stand={X=-361,Y=-1063,Z=297}}
+            elseif (e.pos.X-post.X)^2+(e.pos.Y-post.Y)^2>140^2 then
+                -- Between leaving the post and the fact update. Never
+                -- offer Photo on a target beyond the interaction zone.
+                table.remove(entries,i)
+            end
+            return
+        end
+    end
+end
+
+-- Search is offered a second after Max steps on each of five patches
+-- of straw. Until then use the real trigger as a walking destination.
+-- Home describes the surface without indicating what is underneath it.
+local function straw(volume,fact,actor,label,x,y)
+    return {level=M.room,class="DNEVolume",actor="DNEVolume_"..volume,
+        fact="E4_6A_OldFarm_LD_WalkedOn"..fact,
+        description_actor="LiSInteractionActor_"..actor,
+        label_key="goal_e4_straw_"..label,stand={X=x,Y=y,Z=304}}
+end
+-- Leave room for the follower to stop up to 30 cm short. The
+-- corner and aisle need a wider angle for the camera to tilt down
+-- to the Ground prompt. Each destination is inside its trigger.
+local floor_triggers={
+    straw(11,"Fake01","RustyPlank02_0","bales",-450,313),
+    straw(4,"Fake02","WoodenPlank_22","wall",-418,797),
+    straw(5,"Fake03","RustyPlank01_19","post",-705,840),
+    straw(8,"Fake04","RustyPlank03_3","aisle",-300,512),
+    straw(3,"TrapDoor","Hatch01_33","shelf",-16,638),
+}
+function M.straw(is_active)
+    local list={}
+    if is_active("E4_6A_OldFarm_Inside")==true
+        and is_active("E4_6A_OldFarm_LD_DiscoveredTrapDoor")==false then
+        for _,patch in ipairs(floor_triggers) do
+            if is_active(patch.fact)==false then list[#list+1]=patch end
+        end
+    end
+    return list
+end
+
 -- The two thin jump triggers overlap the platform edges. Walk towards
 -- the far edge of the trigger so the capsule crosses before arrival.
 function M.descent(area,text,is_active)
@@ -31,6 +84,24 @@ function M.descent(area,text,is_active)
     else return end
     return {id=key,label=text(key),kind="goal",pos=p,stand=p,
         jump_trigger=area=="barn_loft" or area=="barn_platform"}
+end
+
+-- Pick a stand point before filtering, including when F4 shows all floors.
+-- The target the camera faces remains the real hook or motor.
+function M.approaches(entries)
+    for _,e in ipairs(entries) do
+        if e.sublevel==M.room and e.kind=="interaction" and e.id then
+            if e.id:match("PersistentLevel%.LiSInteractionActor_Hook01B_4$") then
+                -- Max calls down to Chloe from the loft. This action shares
+                -- a dummy with the hook Max attaches on the ground floor.
+                e.stand={X=-170,Y=450,Z=766}
+            elseif e.pos and e.id:match("PersistentLevel%.LiSInteractionActor_OldMotor4_1$") then
+                -- After a failed attempt the motor hangs from the rope or
+                -- lies on the floor, out of reach from the fixed dummy.
+                e.stand={X=e.pos.X-58,Y=e.pos.Y,Z=304}
+            end
+        end
+    end
 end
 
 function M.filter(entries,area,p)

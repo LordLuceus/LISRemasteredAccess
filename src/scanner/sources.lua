@@ -3,8 +3,7 @@
 --    component keeps RegisteredActors (LiSInteractionActor). An actor counts
 --    when it is registered, not hidden, and has at least one enabled action.
 --    Its name is objectName ("$GT_Sensen_Int_Bottle01"), translated by the game.
--- 2. Scene goals the game has no interaction for (the opening nightmare's
---    lighthouse), from a small table keyed by the scene's level and actor name.
+-- 2. Scene goals without a popup, keyed by the level and actor name.
 local M={}
 local rooms=require("scanner.rooms")
 local barn=require("scanner.barn")
@@ -16,6 +15,22 @@ local function point(p)return {X=p.X,Y=p.Y,Z=p.Z}end
 -- Scene goals. label_key is a mod catalog key (a goal has no game name).
 M.goals={
     {level="E1_1A_CliffFuture_LD",actor="FaceTrigger_0",class="FaceTrigger",label_key="goal_lighthouse",through=200},
+}
+-- There are no interaction actors on the last visit to the junkyard.
+-- The hideout has its own brush. The path crosses a wide trigger by
+-- the bus. Aim beyond it so Max reaches the scene from the north.
+local night_goals={
+    {level="E4_9B_Junkyard_LD",actor="DNEVolume_1",class="DNEVolume",label_key="goal_e4_hideout",
+        stand={X=-1152,Y=2208,Z=19}},
+    {level="E4_9B_Junkyard_LD",actor="FaceTrigger_1",class="FaceTrigger",label_key="goal_e4_grave",
+        stand={X=1890,Y=-220,Z=20}},
+}
+-- The jay has no interaction on the banister. Crossing the landing
+-- sends it to the shelf. The waypoint uses that brush and the bird's
+-- current description, without adding a Scare action.
+local landing_goal={
+    {level="E4_3A_Corridor_LD",actor="DNEVolume_1",class="DNEVolume",label_key="goal_e4_banister",
+        stand={X=-41,Y=-674,Z=2},description_actor="LiSInteractionActor_BlueBird_0"},
 }
 M.report=function(_)end
 M.trace_gates=false
@@ -162,6 +177,17 @@ function M.registered(controller)
     end)
     return actors
 end
+-- Frank's Look tests E4_4A_Beach_FrankDead. The scene sets
+-- E4_4A_FrankDead instead. Keep his visible model as a landmark
+-- for Home if Look is unavailable. Never create an action for it.
+local function beach_landmark(a,model,read)
+    if a:GetFName():ToString()~="LiSInteractionActor_Frank_0"
+        or not valid(model) or model.bHidden~=false
+        or read("E4_4A_FrankDead")~=true
+        or read("E4_4A_Beach_MeetingDoneOnce")~=true then return end
+    return {id=a:GetFullName(),label=M.translate(a.objectName:ToString()),
+        kind="goal",description_room="E4_4A_Beach_LD",pos=point(a:K2_GetActorLocation())}
+end
 local function interactions(controller,out)
     local w=nil;pcall(function()w=controller:GetWorld():GetFName():ToString()end)
     if w~=remembered_world then remembered={};remembered_world=w;dropout_logged={} end
@@ -193,7 +219,10 @@ local function interactions(controller,out)
                     -- the classroom camera/pencilcase have it set before their
                     -- photo prerequisite. Relax only the reviewed camera facts.
                     local looking=function(f)if M.LOOK_FACTS[f] then return true end;return is_active(f) end
-                    if not available(a,looking) then return nil end
+                    if not available(a,looking) then
+                        if w=="E4_4A" then return beach_landmark(a,model,is_active) end
+                        return nil
+                    end
                 end
                 local key=a.objectName:ToString()
                 if key=="" or key=="None" then return nil end
@@ -270,9 +299,11 @@ local function interactions(controller,out)
         end
     end
 end
-local function goals(out)
-    for _,g in ipairs(M.goals) do
-        for _,a in ipairs(FindAllOf(g.class) or {}) do
+local function goals(out,definitions)
+    local classes={}
+    for _,g in ipairs(definitions) do
+        classes[g.class]=classes[g.class] or FindAllOf(g.class) or {}
+        for _,a in ipairs(classes[g.class]) do
             local ok,match=pcall(function()return valid(a) and a:GetFName():ToString()==g.actor and a:GetFullName():find(g.level,1,true)~=nil end)
             if ok and match then
                 local o,e={X=0,Y=0,Z=0},{X=0,Y=0,Z=0}
@@ -281,8 +312,9 @@ local function goals(out)
                 -- A doorway-style trigger (FaceTrigger: width, height, front and
                 -- back actor lists) fires when Max passes through it, not when she
                 -- stands inside it. The walk aims past its centre (see through=).
-                local stand={X=centre.X,Y=centre.Y,Z=centre.Z-(e.Z or 0)}
-                out[#out+1]={id=a:GetFullName(),label=M.text(g.label_key),pos=centre,stand=stand,kind="goal",through=g.through}
+                local stand=g.stand and point(g.stand) or {X=centre.X,Y=centre.Y,Z=centre.Z-(e.Z or 0)}
+                out[#out+1]={id=a:GetFullName(),label=M.text(g.label_key),pos=centre,stand=stand,kind="goal",
+                    through=g.through,description_room=g.description_actor and g.level,description_actor=g.description_actor}
             end
         end
     end
@@ -342,6 +374,23 @@ local function exits(out,controller)
             else
                 -- This engine's GetActorBounds takes three arguments.
                 v:GetActorBounds(false,o,e)
+                -- The VIP brush can register before Chloe arrives. All
+                -- four Victoria endings set this fact. The level widget
+                -- itself shows the exit button when Max reaches Chloe.
+                if key=="$GT_HUD_Int_LeavePartyChloe" and v:GetFullName():find("E4_8B_VIP_LD",1,true) then
+                    if availability.fact_reader(controller)("E4_8B_ChloeInVIP")~=true then return nil end
+                    native_prompt=true
+                elseif key=="$GT_HUD_Int_CallChloe" and v:GetFullName():find("E4_3B_LivingRoom_LD",1,true) then
+                    native_prompt=true
+                elseif key=="$GT_HUD_Int_LeaveHospital" and v:GetFullName():find("E4_3E_Hospital_LD",1,true) then
+                    native_prompt=true
+                elseif key=="$GT_HUD_Int_GoToBoy" and v:GetFullName():find("E4_5B_CampusB_LD",1,true) then
+                    native_prompt=true
+                elseif key=="$GT_HUD_Int_GoToCampusB03" and v:GetFullName():find("E4_5A_Corridor_LD",1,true) then
+                    -- Max is already in the exit when the fight ends.
+                    -- The button appears before walking control returns.
+                    native_prompt=true
+                end
             end
             local centre=point(o)
             local prompt=M.translate(key)
@@ -438,7 +487,7 @@ function M.standing_room(controller,p,current)
         local a=i*math.pi/2
         keys[i+2]=floor_room(controller,{X=p.X+math.cos(a)*M.ROOM_REACH,Y=p.Y+math.sin(a)*M.ROOM_REACH,Z=p.Z},{pawn})
     end
-    return rooms.vote(keys,5,current)
+    return rooms.floor_key(rooms.vote(keys,5,current),p)
 end
 -- The room of the GROUND below a high point: every surface down the line, the
 -- lowest one that names a room (3 Nov: the scared bird at 2513,-659, 1.5 m up
@@ -614,7 +663,10 @@ local function ways_from(controller,out,room,p)
                     end
                 end
                 samples[#samples+1]=pts[#pts];segments[#samples]=#pts
-                for i,sp in ipairs(samples) do keys[i]=floor_room(controller,{X=sp.X,Y=sp.Y,Z=sp.Z+40},{}) end
+                for i,sp in ipairs(samples) do
+                    local floor=floor_room(controller,{X=sp.X,Y=sp.Y,Z=sp.Z+40},{})
+                    keys[i]=rooms.floor_key(floor,sp)
+                end
                 local i,k=rooms.entered(keys,#samples,room)
                 if k~=target then
                     M.report(string.format("scanner_room_way_none %s -> %s first=%s samples=%d",room,target,tostring(k),#samples))
@@ -720,15 +772,149 @@ function M.way_target(entries,target,p)
     end
     return best
 end
+-- These actors lack a usable approach from one or both sides.
+-- Pick the standing point by Max's room. Keep the actor as the camera target.
+local bathroom_switch={X=392,Y=-990,Z=2}
+-- The same threshold in both timelines. Allow for the follower stopping
+-- 30 cm short of the stand, with the handle about 24 cm above Max's centre.
+local chloe_inside={X=-17,Y=-408,Z=1}
+local chloe_outside={X=59,Y=-503,Z=1}
+local approaches={
+    -- Coming straight from the stairs in the other timeline puts Max
+    -- farther to the left of the handle. Leave room for the camera.
+    E4_2A_Corridor_LD={ChloeDoor_21={X=71,Y=-496,Z=1},LightSwitch_35=bathroom_switch},
+    E4_2A_Bathroom_LD={LightSwitch_35=bathroom_switch},
+    E4_2A_ChloeRoom_LD={ChloeDoor_21=chloe_inside},
+    -- No navmesh by Joyce's bed. A large stopping radius leaves Max just
+    -- outside the 100 cm interaction zone when she returns to the hall.
+    E4_2A_ParentsRoom_LD={ParentRoom_4={X=-152,Y=-883,Z=1,reach=25}},
+    E4_2B_Garage_LD={
+        SickRoomDoor_4={X=907,Y=289,Z=2},Window_21={X=1388,Y=507,Z=-22,reach=20},
+        -- The drawer and album share an approach. Stand closer to the
+        -- books so the edge of the dresser doesn't obscure the album.
+        PhotoAlbum_2={X=1354,Y=650,Z=-22},
+    },
+    E4_2B_Garden_LD={Window_21={X=1545,Y=507,Z=-16,reach=20}},
+    E4_3A_ChloeRoom_LD={ChloeRoomDoor_3=chloe_inside},
+    E4_3A_Corridor_LD={ChloeRoomDoor_3=chloe_outside,LightSwitch_3=bathroom_switch},
+    E4_3A_Bathroom_LD={LightSwitch_3=bathroom_switch},
+    -- The patio door closes behind Max in both directions. Its pivot
+    -- is in the glass. Stop within the 125 cm zone on the current side.
+    E4_3B_LivingRoom_LD={BayWindow_1={X=1195,Y=-321,Z=1,reach=25}},
+    E4_3B_Garden_LD={BayWindow_1={X=1342,Y=-321,Z=-16,reach=25}},
+    E4_5A_NathanRoom_LD={NathanDoorEntry_4={X=-185,Y=1265,Z=2}},
+    E4_8B_SwimPool_LD={
+        -- Pool DNEVolume_0 enables Photo in a narrow strip on the
+        -- deck. The actor itself is up at the windows, over the pool.
+        TwoMoons_2={X=2496,Y=-3776,Z=8},
+        LineDrum_1={X=1125,Y=-4580,Z=8},
+    },
+}
+-- One closed garage door has separate interaction actors ten centimetres
+-- apart. One tests the lock from the hall, the other opens it from inside.
+local garage_sides={
+    Door01_4={room="E4_3B_Garage_LD",label="goal_e4_garage_inside",stand={X=70,Y=90,Z=-25}},
+    Door02_5={room="E4_3B_LivingRoom_LD",label="goal_e4_garage_hall",stand={X=69,Y=-46,Z=1}},
+}
+-- Pompidou's two ungated targets become visible while he is still
+-- lunging. Only the ground placement can be approached after the shot.
+-- The duplicate is a placeholder attached high above Frank's spine.
+local function beach_entries(entries,read,player)
+    for i=#entries,1,-1 do
+        local e=entries[i]
+        if e.kind=="interaction" and e.sublevel=="E4_4A_Beach_LD" then
+            local actor=e.id:match("PersistentLevel%.LiSInteractionActor_([%w_]+)$")
+            if actor=="Pompidou_17"
+                or (actor=="Pompidou_3" and read("E4_4A_Beach_PompidouDead")~=true)
+                or (actor=="Frank_0" and read("E4_4A_FrankDead")~=true) then
+                table.remove(entries,i)
+            end
+        end
+    end
+
+    -- The RV has two distance tests, neither backed by a DNEVolume.
+    -- The completed conversation starts just one exit. During a forced
+    -- rewind the meeting flag alone cannot tell us whether Max can leave.
+    if read("E4_4A_Beach_MeetingDoneOnce")~=true or read("Chloe_End")==true then return end
+    local dead=read("E4_4A_FrankDead")
+    local alive=read("E4_4A_FrankAlive_Friend") or read("E4_4A_FrankAlive_Foe")
+    if dead==nil or alive==nil or dead==alive then return end
+    if dead and read("E4_4A_Beach_InteractionOff")==true then
+        for i,e in ipairs(entries) do
+            -- Pompidou's Look stays at the old dish, over seven metres
+            -- from him. There is no actionable prompt there. Point Home
+            -- and Face at his body by the blood decal (InterpActor_31).
+            if e.kind=="interaction" and e.sublevel=="E4_4A_Beach_LD" and e.pos
+                and e.id:match("PersistentLevel%.LiSInteractionActor_Pompidou_3$")
+                and (e.pos.X-1588)^2+(e.pos.Y-3731)^2<30^2 then
+                entries[i]={id=e.id,kind="goal",label=e.label,description_room=e.sublevel,center_view=true,
+                    pos={X=849,Y=3836,Z=48},stand={X=937,Y=3695,Z=43}}
+            elseif e.kind=="goal" and e.description_room=="E4_4A_Beach_LD"
+                and e.id:match("PersistentLevel%.LiSInteractionActor_Frank_0$") then
+                -- Stand on the nearer side of Frank. His body blocks a
+                -- straight path to the landmark's point on his chest.
+                e.center_view=true
+                e.stand=player.X<1100 and {X=981,Y=3700,Z=43} or {X=1240,Y=3700,Z=43}
+            end
+        end
+    end
+    -- ExitPromptManager uses Dummy 7 (150 cm) or Dummy 5 (300 cm).
+    local p=dead and {X=826,Y=2710,Z=111} or {X=1306,Y=656,Z=131}
+    -- Chloe stands on the second marker. Stop in front of her.
+    local stand=dead and p or {X=1244,Y=796,Z=32}
+    local prompt=M.translate("$GT_HUD_Int_LeaveBeach")
+    entries[#entries+1]={
+        id=dead and "beach_exit_7" or "beach_exit_5",kind="exit",
+        -- Knock before Chloe reaches the steps and her interaction
+        -- stays disabled even when she is waiting at the truck.
+        description_room="E4_4A_Beach_LD",description_actor="LiSInteractionActor_CHChloe_1",
+        label=M.text("exit_label",{name=M.exit_label(prompt)}),
+        pos=p,stand=stand,native_prompt=true,prompt=prompt,
+    }
+end
 function M.by_room(controller,out,p)
+    M.position=p
     local world=nil;pcall(function()
         local w=controller:GetWorld()
         world=w:GetFName():ToString()
         pcall(function()world=world..":"..tostring(w:GetAddress())end)
     end)
+    M.visit=world
+    if world then pcall(function()M.visit=world..":"..tostring(controller:GetAddress())end) end
     if world~=joins_world then joins_cache={};joins_world=world;first_seen={};moved_room={};ways_cache={};geometry=nil end
+    M.junkyard,M.below_loft=nil,nil
+    if world and world:match("^[^:]+")=="E4_9B" then
+        M.junkyard={tagged=availability.fact_reader(controller)("E2_3A_MIN_RachelWasHere")}
+    elseif world and world:match("^[^:]+")=="E4_4A" then
+        beach_entries(out,availability.fact_reader(controller),p)
+    elseif world and world:match("^[^:]+")=="E4_6A" then
+        -- Goals survive the normal room filter. Keep the empty fence
+        -- post out of the barn and underground lists unless F4 is on.
+        local read=availability.fact_reader(controller)
+        barn.perch(out,M.text,read,M.ROOM_FILTER and barn.area(p)~="barn_outside")
+        -- Two observed returns from the motor scene put the pawn on
+        -- the ground directly under its intended loft position. Keep
+        -- routing on the real floor and explain the mismatch on entry.
+        if (p.X-7)^2+(p.Y-260)^2+(p.Z-377)^2<=45^2 then
+            M.below_loft=read("E4_6A_OldFarm_MaxOn2ndFloor")==true
+        end
+    elseif world and world:match("^[^:]+")=="E4_8B" then
+        rooms.party_entries(out,p)
+    end
     for _,e in ipairs(out) do
-        if e.kind=="interaction" and e.pos and e.sublevel then
+        if (e.description_room or e.sublevel)=="E4_3A_Corridor_LD" and e.kind=="interaction"
+            and e.id:match("PersistentLevel%.LiSInteractionActor_BlueBird_0$") then
+            -- The actor belongs to the hall even when the bird is
+            -- already on the shower on the first scan or after rewind.
+            e.description_room="E4_3A_Corridor_LD"
+            local read=availability.fact_reader(controller)
+            local shower=read("BirdSpot1")==true
+            e.sublevel=shower and "E4_3A_Bathroom_LD" or e.description_room
+            -- At both perches the bird's own position is above the floor.
+            if shower then e.stand={X=530,Y=-1028,Z=2}
+            elseif read("BirdSpot3")==true then e.stand={X=-243,Y=-770,Z=2}
+            else e.stand=nil end
+        elseif e.kind=="interaction" and e.pos and e.sublevel then
             local f=first_seen[e.id]
             if not f then first_seen[e.id]={X=e.pos.X,Y=e.pos.Y}
             elseif (e.pos.X-f.X)^2+(e.pos.Y-f.Y)^2>M.MOVED_CM^2 then
@@ -746,7 +932,12 @@ function M.by_room(controller,out,p)
                     M.report(string.format("scanner_moved %s at=%.0f,%.0f,%.0f room=%s by=%s",tostring(e.label),e.pos.X,e.pos.Y,e.pos.Z,tostring(r),how))
                     m=moved_room[e.id]
                 end
-                if m.room then e.sublevel=m.room end
+                if m.room then
+                    -- A moving interaction may be on another room's
+                    -- floor now. Its authored description stays with it.
+                    if e.sublevel:match("^E4_") then e.description_room=e.sublevel end
+                    e.sublevel=m.room
+                end
             end
         end
     end
@@ -757,6 +948,7 @@ function M.by_room(controller,out,p)
     local farm=world and world:match("^[^:]+")=="E4_6A" and barn.area(p)
     if farm then
         M.room,M.area,M.total,M.filtered=barn.room,farm,#out,M.ROOM_FILTER
+        barn.approaches(out)
         local kept=M.filtered and barn.filter(out,farm,p) or out
         local down=barn.descent(farm,M.text,availability.fact_reader(controller))
         if down then kept[#kept+1]=down;M.total=M.total+1 end
@@ -770,7 +962,32 @@ function M.by_room(controller,out,p)
     local how="floor"
     if not room then room=rooms.current(out,p);how="objects" end
     for _,e in ipairs(out) do
-        if e.door_like and e.kind=="interaction" then e.joins=joins_of(controller,e) end
+        if e.door_like and e.kind=="interaction" then
+            e.view_from=room
+            local side=e.sublevel=="E4_3B_LivingRoom_LD" and garage_sides[e.id:match("PersistentLevel%.LiSInteractionActor_([%w_]+)$")]
+            if side then
+                e.label=M.text(side.label)
+                e.stand=point(side.stand)
+                e.joins={[side.room]=true}
+            elseif e.sublevel=="E4_2B_Garage_LD" and e.id:match("PersistentLevel%.LiSInteractionActor_Window_21$") then
+                -- The same glass offers a different Look from each side.
+                e.joins={E4_2B_Garage_LD=true,E4_2B_Garden_LD=true}
+            else e.joins=joins_of(controller,e) end
+        end
+        if approaches[room] and e.kind=="interaction" and e.id then
+            local actor=e.id:match("PersistentLevel%.LiSInteractionActor_([%w_]+)$")
+            local stand=approaches[room][actor]
+            if stand then
+                e.stand=point(stand)
+                e.reach=stand.reach or e.reach
+            end
+            if room=="E4_8B_SwimPool_LD" and actor=="CHAlyssa_2"
+                and availability.fact_reader(controller)("E4_8B_AlyssaWarnedLoopON")==true then
+                -- Once she dodges the noodle the original approach puts
+                -- Max beside her, with the popup out of the camera's view.
+                e.stand={X=1865,Y=-2759,Z=8}
+            end
+        end
     end
     -- From the side corridor the shortest native route cuts the corner
     -- at the reception wall. Line up in the main hall before turning in.
@@ -795,12 +1012,16 @@ function M.by_room(controller,out,p)
         return out
     end
     M.filtered=true
-    local kept=rooms.filter(out,room)
+    local kept=rooms.filter(out,room,p)
     -- Ways into neighbouring rooms reached through an open doorway.
     if M.area then
         kept=blackwell.filter(kept,room,M.area,clear,M.text)
     end
-    if room and how=="floor" and room~=blackwell.pool and M.area~="principal" then
+    -- At the party all four sections use the same floor. Their doors
+    -- and curtains are actual interactions. Inferring an open way from
+    -- the object level can point back into Max's current section.
+    if room and how=="floor" and room~=blackwell.pool and room~="E4_8B_SwimPool_LD"
+        and M.area~="principal" then
         for _,w in ipairs(ways_from(controller,out,room,p)) do
             local name=rooms.room_name(w.room)
             local target=M.way_target(out,w.room,p)
@@ -854,7 +1075,18 @@ function M.collect(controller)
         if M.last_aiming~=line then M.last_aiming=line;M.report(line) end
         return out
     end
-    goals(out)
+    goals(out,p and M.junkyard and night_goals or M.goals)
+    if p and M.area=="barn_inside" then
+        goals(out,barn.straw(availability.fact_reader(controller)))
+    end
+    if p and M.visit and M.visit:match("^[^:]+")=="E4_3A" and
+        (not M.ROOM_FILTER or M.room=="E4_3A_Corridor_LD" or M.room=="E4_3A_Bathroom_LD") then
+        local read=availability.fact_reader(controller)
+        if read("BirdSpot2")==true and read("BirdSpot1")~=true and read("BirdSpot3")~=true
+            and read("E1_5A_MIN_SaveBird")==true then
+            goals(out,landing_goal)
+        end
+    end
     exits(out,controller)
     local ok,g=pcall(M.guide_entry,controller)
     if ok and g then

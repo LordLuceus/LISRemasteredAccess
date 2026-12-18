@@ -2,6 +2,17 @@
 
 Player-facing changes, newest first.
 
+## In development — 2026-12-18
+
+- Added English descriptions for Episode 4 scenes, alternate outcomes, reply prompts and all six story movies. After a rewind, narration follows the current outcome.
+- Added descriptions for Episode 4 rooms, objects, close-ups and code-entry screens. Home or D-pad up repeats the current board layout and clue. The final board's party flyer is available to inspect.
+- The Episodes screen describes the cover of Dark Room. Restart and Collectible Mode describe the selected chapter photo.
+- The Choices pages for Dark Room describe the photograph beside each major and minor decision after reading the results.
+- The scanner follows Max between the different areas of the pool party and includes the bunker keypad from the corridor. It cancels pending camera turns when the level changes.
+- After meeting Frank, the scanner can guide Max to the beach exit for the current outcome.
+- On the night visit to the junkyard, the scanner lists the hideout and the path to the grave. Home repeats the surroundings, including the writing inside the hideout.
+- Text message alerts, objective reminders and automatic interaction prompts now give descriptions time to finish. Offscreen conversations in the boys' dorm no longer block the reader after Max walks away.
+
 ## In development — 2026-12-16
 
 - Changed how the mod reads the HUD to reduce crash risk after repeated rewinds. Rewinding clears the board cursor. Nathan's eight-digit keypad now reads just the selected digit as you edit.

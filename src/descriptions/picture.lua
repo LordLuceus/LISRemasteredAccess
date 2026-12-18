@@ -140,9 +140,10 @@ local function capture(v)
         description=M.text(has_text and 'picture_description_unavailable' or 'viewer_no_description')
     end
     if has_text then description=description..' '..M.text('picture_has_text') end
-    M.on_described(id,index,reading,has_text)
     speaking_auto=intent.automatic==true
-    M.say(position(description,intent),speaking_auto and auto_owner or nil)
+    local owner=speaking_auto and auto_owner or nil
+    M.on_described(id,index,reading,has_text,owner)
+    M.say(position(description,intent),owner)
 end
 local function on_tick(self)
     local intent=pending

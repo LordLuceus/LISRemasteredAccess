@@ -2,6 +2,7 @@ package.path='src/?.lua;'..package.path
 local Track=require('cutscenes.track')
 local Policy=require('cutscenes.policy')
 local Tracks=require('cutscenes.tracks')
+local Runtime=require('cutscenes.runtime')
 local count=0
 local function check(ok,why)count=count+1;assert(ok,why)end
 local source='1\n00:00:01,000 --> 00:00:03,000\nFirst view.\n\n2\n00:00:04,000 --> 00:00:06,000\nSecond\nview.\n'
@@ -75,5 +76,52 @@ check(Tracks.in_dialogue(recap, 40), 'recap voices protected')
 for _, cue in ipairs(recap.cues) do
     check(not Tracks.in_dialogue(recap, cue.start), 'recap description begins between voices')
 end
+-- Play the actual English Episode 4 files through the scheduler on a sampled
+-- movie clock, including its first tick after each protected dialogue span.
+for name, duration in pairs({
+    BIK_E4_2C_Pola = 64.333333,
+    BIK_E4_3D_Transition_DavidAway = 9.733333,
+    BIK_E4_3D_Transition_DavidHere = 10.333333,
+    BIK_E4_7A_Junkyard = 141.233333,
+    BIK_Previously_E4 = 127.633206,
+    BIK_Teaser_E4 = 36.3,
+}) do
+    local path = './Movies/Episode04/' .. name .. '.mp4'
+    local movie = assert(bundled:load(path, 'en'))
+    check(movie.dialogue and #movie.cues > 0, name .. ' has timing metadata and prose')
+    check(not bundled:load(path, 'ja'), name .. ' has no Japanese fallback')
+    for _, cue in ipairs(movie.cues) do
+        for _, span in ipairs(movie.dialogue) do
+            check(cue.finish <= span[1] or cue.start >= span[2], name .. ' cue clear of dialogue')
+        end
+    end
+    local time, spoken = 0, 0
+    local reader = Runtime.new({
+        tracks = bundled,
+        sample = function() return frame(time, {key = name, url = path}) end,
+        language = function() return 'en' end,
+        focused = function() return true end,
+        allowed = function() return true end,
+        stop = function() end,
+        log = function() end,
+        say = function(line)
+            spoken = spoken + 1
+            check(line == movie.cues[spoken].text, name .. ' follows the video clock')
+            check(not Tracks.in_dialogue(movie, time), name .. ' starts in a dialogue gap')
+            return true
+        end,
+    })
+    for tick = 0, math.floor(duration * 20) do
+        time = tick / 20
+        reader:tick()
+    end
+    check(spoken == #movie.cues, name .. ' delivers all cues once')
+end
+local previously = assert(bundled:load('./Movies/Episode04/BIK_Previously_E4.mp4', 'en'))
+check(Tracks.in_dialogue(previously, 35), 'Wells is audible in gameplay over the recap music')
+local junkyard = assert(bundled:load('./Movies/Episode04/BIK_E4_7A_Junkyard.mp4', 'en'))
+check(Tracks.in_dialogue(junkyard, 67.9), 'Chloe recognizing Rachel is protected')
+local teaser = assert(bundled:load('./Movies/Episode04/BIK_Teaser_E4.mp4', 'en'))
+check(Tracks.in_dialogue(teaser, 11.4) and Tracks.in_dialogue(teaser, 17.45), 'protect both whispered pleas')
 print('Cutscene parser/scheduler: '..count..' checks passed')
 return count

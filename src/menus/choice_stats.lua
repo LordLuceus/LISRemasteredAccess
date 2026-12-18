@@ -17,6 +17,7 @@
 local M={}
 M.text=function(key,p)return key end
 M.clean=function(s)return s end
+M.language=function()end
 M.log=function(_)end
 local function valid(o)local ok,r=pcall(function()return o~=nil and o:IsValid()end);return ok and r==true end
 local function shown(o)local ok,r=pcall(function()return o:IsVisible()end);return ok and r==true end
@@ -86,6 +87,16 @@ function M.page()
     -- branches on (DisplayFriendChoices / DisplayWorldChoices). IsGlobal does
     -- not change when Friends is chosen (28 Oct: still "World" after toggling).
     local world=true;pcall(function()world=wrap.IsFriendFacts~=true end)
+    local episode=text_of(wrap.TextBlock_Episode)
+    episode=episode and M.clean(episode)
+    if episode=="Dark Room" then
+        -- The book already has rows with old percentages while the
+        -- loading spinner covers the page and the figures are hidden.
+        local spinner=field(wrap,"SpinnerWidget_Ref")
+        if spinner and shown(spinner) and spinner:IsInViewport() then
+            return {episode=episode,world=world,major=major,decisions={},loading=true}
+        end
+    end
     local rows={}
     if major then
         for _,c in ipairs(live("DiaryChoiceStringWidget_C")) do
@@ -122,8 +133,7 @@ function M.page()
     if major then
         table.sort(decisions,function(a,b)return tonumber(a[1].group:match("%d+"))<tonumber(b[1].group:match("%d+"))end)
     end
-    local episode=text_of(wrap.TextBlock_Episode)
-    return {episode=episode and M.clean(episode),world=world,major=major,decisions=decisions}
+    return {episode=episode,world=world,major=major,decisions=decisions}
 end
 -- Switches between World and Friends stats with the screen's own function,
 -- the one the controller's Y button calls (Action_Face_Top -> Swap Stats
@@ -149,7 +159,16 @@ end
 -- Pure: the decision at i, with its position last.
 function M.describe(p,i)
     if #p.decisions==0 then return M.text("stats_loading") end
-    return M.text("stats_item",{text=M.decision(p.decisions[i]),index=i,count=#p.decisions})
+    local rows=p.decisions[i]
+    local text=M.decision(rows)
+    if M.language()=="en" then
+        local key=require("descriptions.episode4_choice_photos")(p,rows)
+        if key then
+            local separator=require("core.text").ends_sentence(text) and " " or ". "
+            text=text..separator..M.text(key)
+        end
+    end
+    return M.text("stats_item",{text=text,index=i,count=#p.decisions})
 end
 function M.describe_context(p)
     local parts={}
@@ -161,6 +180,10 @@ end
 -- Returns text to speak when the screen changes, else nil.
 function Cursor:update(p)
     if not p then self.ctx,self.shape,self.page=nil,nil,nil;return nil end
+    if p.loading then
+        self.ctx,self.shape,self.page=nil,nil,p
+        return nil
+    end
     local ctx,sh=context(p),shape(p)
     local was=self.page
     self.page=p

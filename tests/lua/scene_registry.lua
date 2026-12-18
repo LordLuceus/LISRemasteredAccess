@@ -22,6 +22,13 @@ end
 for name,data in pairs(registry.levels)do
     if name:match('^E1_')then first_levels[name]=data end
 end
+-- The original fixture already stores every authored deadline in timelines.
+-- Check the new Home field against that independent value while preserving
+-- the exact automatic onset/protection snapshot, including the classroom.
+for name,timeline in pairs(baseline.timelines)do
+    local cues=baseline.compiled[name].data.stages.intro.cues
+    for i,window in ipairs(timeline.windows)do cues[i].deadline=window[2] end
+end
 equal(first_ids,baseline.compiled,'compiled')
 equal(first_levels,baseline.levels,'levels')
 assert(registry.startup==episode.groups.classroom)

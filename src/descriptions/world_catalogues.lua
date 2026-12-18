@@ -4,4 +4,5 @@ return {
     (require("descriptions.episode1_world_objects")),
     (require("descriptions.episode2_world_objects")),
     (require("descriptions.episode3_world_objects")),
+    (require("descriptions.episode4_world_objects")),
 }

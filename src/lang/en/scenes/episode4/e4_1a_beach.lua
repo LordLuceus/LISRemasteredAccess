@@ -1,0 +1,15 @@
+return {
+    scene_e4_leave_beach = "Max looks down, then turns from the water. Chloe wheels along the path beside her.",
+    scene_e4_tide = "They recede along the path. Below, waves lap at a whale’s side.",
+    scene_e4_cliff_light = "Gulls wheel past the lighthouse high on the cliff.",
+    scene_e4_surf = "At sunset, a thin line of foam washes up a beach of golden sand.",
+    scene_e4_pilings = "Broken posts jut against dark clouds.",
+    scene_e4_square = "Square Enix.",
+    scene_e4_bicycle = "A bicycle stands by a chain railing at the foot of the cliffs.",
+    scene_e4_dontnod = "On a whale’s broad back, the words Dontnod Entertainment.",
+    scene_e4_whales = "Whales lie stranded along the shore. People stand among the huge, still bodies.",
+    scene_e4_title = "Life is Strange Remastered. Episode four, Dark Room.",
+    scene_e4_shore = "Sunlight floods through the stumps of a ruined pier.",
+    scene_e4_walk = "Chloe steers her powered wheelchair along the cliff path. Max walks beside her.",
+    scene_e4_sunset = "Max and Chloe face the sunset above the whales.",
+}

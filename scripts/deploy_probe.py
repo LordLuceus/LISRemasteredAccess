@@ -47,6 +47,12 @@ REQUIRED_TRACKS = {
     'src/cutscenes/tracks/en/episode03/bik_e3_8a_pola.mp4.ad.srt',
     'src/cutscenes/tracks/en/episode03/bik_previously_e3.mp4.ad.srt',
     'src/cutscenes/tracks/en/episode03/bik_teaser_e3.mp4.ad.srt',
+    'src/cutscenes/tracks/en/episode04/bik_e4_2c_pola.mp4.ad.srt',
+    'src/cutscenes/tracks/en/episode04/bik_e4_3d_transition_davidaway.mp4.ad.srt',
+    'src/cutscenes/tracks/en/episode04/bik_e4_3d_transition_davidhere.mp4.ad.srt',
+    'src/cutscenes/tracks/en/episode04/bik_e4_7a_junkyard.mp4.ad.srt',
+    'src/cutscenes/tracks/en/episode04/bik_previously_e4.mp4.ad.srt',
+    'src/cutscenes/tracks/en/episode04/bik_teaser_e4.mp4.ad.srt',
 }
 
 

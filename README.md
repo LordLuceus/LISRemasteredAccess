@@ -49,8 +49,10 @@ After a failure, copy `ue4ss/UE4SS.log` from the installation folder **before
 launching the game again**. Send it privately to the maintainer: it can contain
 local paths and dialogue spoilers. Do not post saves or crash dumps publicly.
 
-Episodes 1–3 have been completed with the mod; early Episode 4 interactions have
-also been tested. This is not a promise of full coverage through the ending.
+Players have completed Episodes 1–3 with the mod. Episode 4 has English
+descriptions through the ending. In-game checks reached all 19 chapter
+starts and tested selected branches and interactions. The full episode
+hasn't been tested in a single playthrough with the new descriptions.
 See the limitations in the relevant sections below. The pool guard bypass is
 **on by default**; F3 during his patrol lets you turn it off.
 
@@ -83,7 +85,10 @@ normally; the mod does not edit your save files.
   new value. **Enter** on Gamma opens the gamma screen, which reads the game's
   instruction and the current level.
 - The Episodes screen reads the episode and the highlighted option, and the new
-  episode as you switch with **A** and **D** or the arrows.
+  episode as you switch with **A** and **D** or the arrows. For Episode 4,
+  the reader describes the cover after the highlighted option. In Restart
+  and Collectible Mode it describes the selected chapter photo after the
+  title and any collectible count. **Home** repeats the current picture.
 - Dialogue choices remain readable when you speak to someone again, with the
   buttons for your active input device. Home repeats the current choices. If a
   keyboard choice has changed before it can be selected, the reader asks you to
@@ -153,7 +158,7 @@ highlight or perform its usual action.
 
 ### Rooms
 
-In supported Episode 1 and 2 rooms, the first scanner read with Home (D-pad up)
+In supported rooms in Episodes 1–4, the first scanner read with Home (D-pad up)
 includes the room description after the selected object. Cycling objects and
 later reads stay brief; entering another room makes its description available
 on the first scanner read there.
@@ -317,6 +322,11 @@ A tick speeds up as its picture sharpens, and is fastest at the sweet spot.
 The controls turn round like a dial, so if the ticks slow down you have gone
 past it. Stop each control at its fastest ticking.
 
+In Episode 4, if the camera stays on Chloe's face, look down and left
+toward the album on the bed until you hear **Focus On The Photo**.
+The puzzle instructions also describe the childhood photo.
+Press **Home** or **D-pad up** during focusing to hear its description again.
+
 ### When the game takes over
 
 A soft descending tone plays when a cutscene takes control of Max, and an
@@ -341,8 +351,15 @@ focus. Returning does not play missed descriptions in a rush. This does not add
 pause or skip controls, or promise that the game itself pauses when unfocused.
 Episode 2 adds English tracks for the two storm visions and both eclipse endings.
 Episode 3 has English movie tracks for the recap, campus at night, changing photographs, ending and teaser. In-engine narration follows Max from her dorm to the changed Price house. It covers the swim, the family argument, the RV investigation and the childhood visit, including the major choice outcomes.
-English in-engine narration covers the Episode 1 classroom and selected scenes in both episodes.
-In Episodes 2 and 3, visual context follows the spoken answers at dialogue choices.
+Episode 4 adds tracks for the recap, family photographs, both versions of
+the driveway, the daytime junkyard and the teaser. In-engine descriptions
+follow the changing Price house, the investigation, the party and the
+return to the junkyard. They include alternate outcomes at Chloe's bedside,
+in the boys' dorm and at the RV. Some short descriptions of important
+actions can overlap characters other than Max.
+
+English in-engine narration also covers the Episode 1 classroom.
+In Episodes 1–4, visual context follows the spoken answers at dialogue choices.
 Entering a playable room gives its layout. The diner prediction plays at the
 speed of the current demonstration, including after rewind. Descriptions include
 the railroad rescue, alternate rooftop outcomes, office accusations and both
@@ -357,13 +374,19 @@ Episode 2 has live checks for selected scenes and the Kate-alive ending, not
 every story branch. Its recap and teaser tracks have not been observed playing
 in-game. The detailed coverage ledger is in the source checkout at
 `descriptions/episode2-coverage.md`, not in this tester package.
+The Episode 4 checks included the beach, the family photo montage, the
+investigation board and the junkyard movie. The Windows build tested
+here skips the Episode 4 recap and teaser. Both files have description
+tracks, but the game must play the movie for you to hear them. See
+`descriptions/episode4-coverage.md` in the source checkout for the branches
+reviewed and the limits of live testing.
 
 #### Customizing movie descriptions
 
 Bundled tracks are plain UTF-8 SRT files under
 `ue4ss/Mods/LISRemasteredAccess/Scripts/cutscenes/tracks/en/episode01/`:
 `bik_e1_6a_dialend.mp4.ad.srt` and `bik_e1_7a_snowing.mp4.ad.srt`.
-Episode 2 tracks are in the adjacent `episode02/` folder.
+Episodes 2–4 use the adjacent `episode02/`, `episode03/` and `episode04/` folders.
 To override a track, copy it to the same language/episode path under
 `Scripts/cutscenes/overrides/` instead. An empty override disables that movie's
 descriptions. Overrides are not owned or replaced by the deployment script.
@@ -455,6 +478,39 @@ distinguishes the blue desk drawer from the dresser drawer. Opening the desk
 drawer also triggers its description. Use Home or D-pad up to check doors,
 switches and hiding places before acting. Searching the office drawers or
 opening the RV vents also gives a description.
+
+Episode 4 includes the two versions of the Price house, the hospital,
+Blackwell, the beach, the old farm and the party. Use **Home** or **D-pad up**
+to check an object again after it changes. If a bird flies out of the
+bathroom, the scanner lists **Blue jay on the banister** while it's there.
+Walk toward the bird to follow its next flight.
+
+After the meeting with Frank, select **Leave The Beach** in the scanner
+to find the game's exit prompt. Its location depends on how the meeting ends.
+Use **Home** or **D-pad up** on this exit to hear where Chloe is waiting.
+If the scanner lists a person or animal as a landmark without a **Look**
+action, those same buttons describe what Max can see.
+
+On the barn floor the scanner lists patches of straw. **Home** or
+**D-pad up** describes what you can see there. Walk onto a patch to
+bring up the game's **Search** action. At the fence outside, the bird can
+take off just after **Photo** becomes available. The automatic prompt gives
+the button and action first so you have time to take the picture.
+
+After the lock breaks, Max can end up under the loft with her path
+blocked. The game still treats her as upstairs. The room reader
+describes this position if it occurs. We saw it three times, including
+on the first climb. Quick Undo restored the lock but left Max on the
+floor. On other runs Max stayed in the loft and could jump down normally.
+
+At the party, the scanner lists objects in your section. To hear the full
+nearby list, press **F4**. On a controller, hold left-stick click, then
+click the right stick.
+
+On the night visit to the junkyard, the scanner lists two destinations.
+One is **Junkyard hideout**. Use **Home** or **D-pad up** inside to hear
+what's written on the wall. The wording depends on your earlier visit.
+
 The first use of each in-world Look branch adds its description
 once playing dialogue has finished. Loading a save with completed Looks does
 not announce them again; select an object and use Home or D-pad up to reread it.
@@ -515,6 +571,9 @@ confirmed that clue as the target. Press **D-pad up** to check again.
 The reader announces whose clue it is, its number, its position in the
 current list and whether it is selected. The clue number stays the same
 within a stage even when other clues drop out of the list.
+The first readout also describes the layout of that board. **Home** or
+**D-pad up** describes the picture under the cursor and repeats the layout. On the final board
+you can inspect the party flyer without using a selection slot.
 
 The game checks your selections and returns you to the room between stages.
 The phone uses the same digit controls as the garage lock below. In the
@@ -523,6 +582,9 @@ message viewer, use A and D or D-pad left and right to turn pages.
 ### Garage combination lock
 
 The garage padlock announces its displayed code when you open code entry.
+In Episode 4, the reader also describes the lock, Nathan's phone and the
+underground keypad. When the game shows a recognizable result, the reader
+announces the change. Editing a digit keeps the readout short.
 Initially no wheel is selected; the mod says so rather than assuming the first.
 If a screen cannot be read safely, it announces “Combination lock: digits
 unavailable.” Home repeats that message; the game's normal controls still work.
@@ -532,8 +594,8 @@ does not read instructions; press **F1** for lock help, using the active device.
 
 | Keyboard | Action |
 | --- | --- |
-| A / D | Select the previous / next wheel; selection wraps at the ends |
-| W / S | Change the selected digit |
+| A / D or Left / Right | Move to the previous or next wheel, wrapping at the ends |
+| W / S or Up / Down | Change the selected digit |
 | Home | Read the full entered code and current selection |
 | Enter | Submit through the game's normal code check |
 | Escape | Cancel and return to play |
@@ -546,14 +608,15 @@ The game still receives that Up input and may change the digit. Its announcement
 does not interrupt help; the reader keeps the updated value. Release Up before
 resuming normal edits. Use F1 if you want help without sending Up to the game.
 
-Use WASD here on keyboard, not the arrow keys. The game keeps its normal voiced feedback
-for an incorrect code. Reopening starts with the game's fresh digits. The mod
-neither reveals nor enters the solution, and the crowbar alternative is unchanged.
+The game keeps its normal voiced feedback for an incorrect code. Reopening
+starts with the game's fresh digits. The mod leaves finding and entering
+the solution to you. You can still use the crowbar on the garage lock.
 
-Keyboard editing, submission of an incorrect code, cancellation and reopening
-have been tested in the game. Controller bindings above follow the player's
-reported controls; mouse/controller operation and successful puzzle completion
-have not been covered by the agent-run native tests.
+Keyboard tests in Episode 4 covered editing, submitting an incorrect code,
+cancelling and reopening. We also opened the garage lock, unlocked the
+phone by both routes and opened the underground door using the keyboard. Controller
+bindings follow player reports. We haven't tested these screens with a
+mouse or controller.
 
 ### Dialogue choices
 
@@ -608,9 +671,11 @@ school, campus, dormitories, Chloe's house and cliff. Episode 2 adds the picture
 in Kate's room, Max's research, Chloe's pocket contents at the diner, and the
 photos and flyers in the junkyard and at Blackwell. Episode 3 adds 136 images,
 including the student records, David’s surveillance files and Rachel’s letters
-and photographs from Frank’s RV. In-game checks are ongoing. A
-picture with neither text nor a description says so. Automatic and on-demand
-descriptions work with either input device. D-pad left/right retain the game's
+and photographs from Frank’s RV. Episode 4 adds 200 picture entries, including
+the family paperwork, the evidence boards, Nathan's messages and the
+photographs in the red binders. A picture with neither text nor a
+description says so. Automatic and on-demand descriptions work with either
+input device. D-pad left/right retain the game's
 page controls; outside the viewer, D-pad up still reads the scanner selection.
 Description-first reading, native Read mode and contextual rereading have been
 tested in game. Playtesting also covered a broad sample across the dorms,
@@ -712,8 +777,12 @@ then the first decision.
 | Home | | Read the current decision again |
 
 Each outcome is read with the percentage the game shows and "your choice" for
-the one you picked. Friends stats come from Steam friends who have played; with
-none, every outcome reads 0 percent.
+the one you picked. In Episode 4, the reader then describes the picture
+beside that decision. The same picture appears for every outcome.
+While the loading symbol is visible, the reader waits for the results.
+Press **Home** during that wait to check whether the page is ready.
+Friends stats come from Steam friends who have played. With none, every
+outcome reads 0 percent.
 
 ### Rewinding
 
@@ -740,8 +809,8 @@ can occur between samples: silence is not confirmation that an action is safe.
   The room filter can miss connections; F4 exposes the full nearby scanner list.
 - Places in the journal are not narrated. Character selection can
   skip grid entries; open a profile and use Left and Right as described above.
-- English visual descriptions cover extracted close-up artwork for Episodes 1
-  and 2. Some in-game views may still be missing. The journal's collectible
+- English visual descriptions cover extracted close-up artwork for Episodes 1–4.
+  Some in-game views may still be missing. The journal's collectible
   photos have separate descriptions for all five episodes.
   There is no full rewind-history reader; ordinary rewind controls still work.
 - Controller names use Xbox/XInput button labels. Other controller layouts have
@@ -849,12 +918,11 @@ python tests/test_release_package.py
 
 ## Localisation and key names
 
-The game's own labels are already translated by the game. The mod's own text
-is installed under `ue4ss/Mods/LISRemasteredAccess/Scripts/lang/en/`:
-`interface/` groups announcements
-by feature, and `scenes/episode1/` and `scenes/episode2/` group scene descriptions
-by location. The adjacent `lang/en.lua` is the small index that loads
-those files, not the place to edit their text.
+The game translates its own labels. The mod's English text lives in
+`ue4ss/Mods/LISRemasteredAccess/Scripts/lang/en/`. The `interface/` folder
+groups announcements by feature. Folders `scenes/episode1/` through
+`scenes/episode4/` group scene descriptions by location. Edit the text
+in those files. The adjacent `lang/en.lua` indexes them.
 
 Contributors can find the language authoring guide at `descriptions/languages.md`
 in the source checkout; it is not included in this tester package. It explains

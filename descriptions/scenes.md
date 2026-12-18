@@ -20,6 +20,13 @@ The episode catalogue's three forms preserve different timing needs:
   [`src/lang/en/scenes/episode1/`](../src/lang/en/scenes/episode1/), grouped by
   location. Add another episode's modules through the small
   [language index](../src/lang/en.lua); see [Language files](languages.md).
+  For movement during free exploration, an optional positive `ambient` rank
+  lets a camera scene take precedence. Only open windows compete, and the
+  highest unique rank wins. Between windows the reader observes a single
+  clock without speaking, using the rank to break a tie. Space the lines
+  for events that can start together, as with the fence bird and squirrel
+  after Quick Undo in 6A. These windows wait for quiet dialogue.
+  Leave the rank unset for normal camera scenes.
 - **`groups`** holds linked multi-actor policies with `level`, `order` and
   `stages`. A stage has its exact actor, length, explicit protected dialogue
   intervals and cue records `{start, finish, key}`. `groups.classroom` includes
@@ -55,6 +62,18 @@ prompt and visual context, including conditional alternatives. Never invent an
 answer set to make a fixture pass or describe the outcome before it is chosen.
 The current lookup is English-only.
 
+The [Episode 4 registrations](../src/cutscenes/episode4_choices.lua) use the
+previous framing key for five menus that can occur with more than one
+speaker. Only a compatible key from the same conversation can carry over.
+Without that history, describe the shared setting. The history records the
+last successfully queued framing, so a failed read cannot identify a speaker.
+At William's table, the same shot can carry over when the menu shrinks.
+Where a single topic disappears, the previous list also helps identify
+the shot that follows that topic. Repeat uses the same history the reader
+used at the start of the prompt. Regaining control clears the history.
+The reader compares the world and controller addresses at each prompt.
+A checkpoint reload can replace either one without changing the map name.
+
 For another episode, add its verified registrations and text keys to this route
 (or a deliberately tested generalisation of it). Adding only Matinee windows
 does not cover these stationary choice shots. Exercise the registered lookup
@@ -64,11 +83,11 @@ prompts, rewind and repeat. Existing choice checks are in
 
 ## Room context
 
-[`descriptions/rooms.lua`](../src/descriptions/rooms.lua) combines the Episode 1, 2 and 3
+[`descriptions/rooms.lua`](../src/descriptions/rooms.lua) combines the Episode 1–4
 setting tables for scanner room identities. Both the room-change
 block in [`main.lua`](../src/main.lua) and the first Home scanner read use it.
 Room-entry announcements wait for a stable playable-room reading and avoid
-competing with scenes, movies and choices. Episodes 2 and 3 also wait for quiet
+competing with scenes, movies and choices. Episodes 2–4 also wait for quiet
 dialogue. Preserve those boundaries. Room names alone are not setting descriptions.
 
 Inventory the new episode's playable locations and meaningful changed settings.
@@ -102,6 +121,19 @@ the gaps outside narration windows are protected, including the final tail
 through `length + 0.25`. Grouped stages instead carry their explicit onset and
 protection intervals. These are not interchangeable formats. Do not round,
 rescale or regenerate timings merely to simplify a refactor.
+
+The two RV fights that force a rewind have an additional `freeze` key.
+The native rewind manager reports a scripted freeze after the camera
+cuts away. Only the transition from the end of the registered sequence
+to that state can start its description. At the pool, `freeze_during`
+waits for the native stop while the walkers are still approaching Max.
+Both descriptions stop on rewind or loss of focus. A short timeout
+limits speech before Max's next line.
+
+Quick Undo can return to the same Matinee several seconds into the shot
+of Chloe knocking. The `resume_after_rewind` flag allows that shot to
+start again before its first cue, after reverse playback and a cut.
+Missing a frame during ordinary playback does not reset consumed cues.
 
 ## Author from evidence
 

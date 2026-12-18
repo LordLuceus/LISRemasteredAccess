@@ -14,7 +14,7 @@ for key, value in pairs(baseline) do
     check("original bytes: " .. key, english[key] == value)
 end
 for key in pairs(english) do
-    check("known key or registered addition: " .. key, baseline[key] ~= nil or key:match("^scene_e[23]_") or key:match("^blackwell_") or key:match("^board_") or key:match("^barn_"))
+    check("known key or registered addition: " .. key, baseline[key] ~= nil or key:match("^scene_e[234]_") or key:match("^blackwell_") or key:match("^board_") or key:match("^barn_") or key:match("^padlock_") or key:match("^goal_e4_") or key:match("^stats_e4_") or key:match("^chapter_e4_"))
 end
 check("frozen original count", old_count == 546)
 
