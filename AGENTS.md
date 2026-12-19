@@ -35,6 +35,14 @@ profile/entry/shutdown procedure first; return to the native main-menu world
 before closing a loaded scene. Keep console helpers hidden. Offline tests do
 not require a game launch. Do not commit or publish without user authorization.
 
+## Resource cleanup
+
+Before finishing a task, remove temporary resources you downloaded or generated,
+especially large videos, screenshots, extracted assets and disposable test
+profiles. Wait for any tests using them to finish. Before deleting anything,
+confirm each target was created for the current task. Preserve deliverables,
+needed verification records, pre-existing files and real saves.
+
 ## Coding style and tests
 
 Follow the surrounding four-space indentation. Use descriptive snake_case Lua module names and keep engine access separate from logic that can run offline. Keep native changes compatible with the C++23 build.
