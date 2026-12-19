@@ -242,7 +242,12 @@ local function interactions(controller,out)
                     sublevel=rooms.sublevel(id),is_door=door~=nil or rooms.is_door_key(key),
                     door_like=door~=nil or rooms.door_like(id,key,label)~=false}
             end)
-            if ok and entry then out[#out+1]=entry;seen[entry.id]=true;if registered then remembered[entry.id]=a end
+            if ok and entry then
+                if w=="E4_6A" then
+                    local prepared,err=pcall(barn.prepare_letter,entry)
+                    if not prepared then report_once("letter","scanner_source letter_error="..tostring(err)) end
+                end
+                out[#out+1]=entry;seen[entry.id]=true;if registered then remembered[entry.id]=a end
             elseif not ok then report_once("read:"..tostring(#out),"scanner_source read_error="..tostring(entry)) end
     end
     for _,a in ipairs(actors) do

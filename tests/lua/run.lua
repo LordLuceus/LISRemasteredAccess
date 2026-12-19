@@ -1398,6 +1398,23 @@ do
     check("returning inside restores approach and keeps hatch by its dummy",#back==3 and door.stand.Y>-512)
     check("Chloe inside no longer targets her outside dummy",chloe.stand==nil)
     local barn=require("scanner.barn")
+    do
+        local function letter(actor,level)
+            local e={id="PersistentLevel.LiSInteractionActor_"..actor,kind="interaction",
+                sublevel=level or "E4_6A_DarkRoom_LD",actor={bByPassVisiblityTest=false},
+                pos={X=124,Y=-1244,Z=90},stand={X=89,Y=-1173,Z=17},zone=100}
+            barn.prepare_letter(e)
+            return e
+        end
+        local a=letter("PsychiatristLetter_43")
+        check("washbasin no longer hides Letter A",a.actor.bByPassVisiblityTest and a.zone==100 and a.pos.Z==90)
+        local radius=require("nav.arrival").RADIUS
+        check("Letter A allows for early arrival",math.sqrt((a.stand.X-a.pos.X)^2+(a.stand.Y-a.pos.Y)^2)+radius<a.zone)
+        local b=letter("SeanLetter_53")
+        check("Letter B keeps native visibility and approach",not b.actor.bByPassVisiblityTest and b.stand.X==89)
+        local other=letter("PsychiatristLetter_43","E4_6A_OldFarm_LD")
+        check("letter fix limited to Dark Room",not other.actor.bByPassVisiblityTest and other.stand.X==89)
+    end
     check("front wall splits the approaches",barn.area({X=-41,Y=-593,Z=390})=="barn_outside"
         and barn.area({X=-36,Y=-423,Z=390})=="barn_inside")
     check("underground stays on normal room filter",barn.area({X=-36,Y=-423,Z=90})==nil)

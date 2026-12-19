@@ -146,6 +146,19 @@ function M.filter(entries,area,p)
     return kept
 end
 
+-- The washbasin's collision covers the psychiatrist's letter. Native
+-- visibility rays hit StaticMeshActor_164 even at the authored stand.
+-- Leave Look, focus selection and the 100 cm interaction radius to the game.
+function M.prepare_letter(e)
+    if e.sublevel~="E4_6A_DarkRoom_LD" or e.kind~="interaction"
+        or not e.id:match("%.LiSInteractionActor_PsychiatristLetter_43$") then return end
+    if e.actor and e.actor.bByPassVisiblityTest==false then
+        e.actor.bByPassVisiblityTest=true
+    end
+    -- Allow for the follower stopping up to 30 cm short of the goal.
+    e.stand={X=112,Y=-1180,Z=14}
+end
+
 -- DarkRoom_LD DNEVolume_0 uses Fact ZoneActive. Its behaviour can be
 -- running before the cupboard opens. Use Model_3's local brush bounds
 -- relative to the unrotated root, excluding distant helper components.
