@@ -55,6 +55,7 @@ function M.party_entries(entries,p)
     for i=#entries,1,-1 do
         local e=entries[i]
         if e.kind=="interaction" and e.pos then
+            e.party_restroom=section=="E4_8B_MenToilets_LD"
             if e.pos.X==0 and e.pos.Y==0 and e.pos.Z==0 then
                 table.remove(entries,i)
             elseif e.id:match("PersistentLevel%.LiSInteractionActor_VIPFrontCurtain_4$") then
@@ -68,11 +69,30 @@ function M.party_entries(entries,p)
             elseif e.id:match("PersistentLevel%.LiSInteractionActor_MenToiletsDoor_1$") then
                 -- Both sides share an actor in the closed doorway. Walk
                 -- up to the handle from Max's side and face the real door.
-                if section=="E4_8B_MenToilets_LD" then e.stand={X=665,Y=-2240,Z=4}
-                elseif section=="E4_8B_Pool_LD" then e.stand={X=670,Y=-2431,Z=4} end
+                -- Allow for the follower stopping about 25 cm short.
+                if e.party_restroom then e.stand={X=648,Y=-2278,Z=4}
+                elseif section=="E4_8B_Pool_LD" then e.stand={X=655,Y=-2400,Z=4} end
             end
         end
     end
+end
+-- The native path hugs the partition at X=1065. Max catches on both
+-- corners. Turn in the clear aisle beside Justin, in travel order.
+function M.restroom_path(start,goal)
+    if party_section("E4_8B_SwimPool_LD",start)~="E4_8B_MenToilets_LD"
+        or party_section("E4_8B_SwimPool_LD",goal)~="E4_8B_MenToilets_LD" then return end
+    local function turn(p)
+        if p.Y<=-2140 then return -2185 end
+        if p.Y>=-1950 then return -1800 end
+    end
+    local a,b=turn(start),turn(goal)
+    if a==b or (start.X>=1120 and goal.X>=1120) then return end
+    local via={}
+    if a and start.X<1120 then via[#via+1]={X=1170,Y=a,Z=start.Z} end
+    if b and goal.X<1120 then via[#via+1]={X=1170,Y=b,Z=goal.Z} end
+    if #via==0 then return end
+    via[#via+1]=goal
+    return via
 end
 -- The room vote runs every fourth main step, at least two seconds apart.
 -- Allow the first scripted conversations and delayed objective lines to

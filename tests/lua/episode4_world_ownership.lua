@@ -574,9 +574,23 @@ local ok, failure = pcall(function()
         "unloaded interactions cannot appear among the restroom objects even with F4")
     check(bathroom.stand.Y > bathroom.pos.Y and looks.describe(bathroom,player),
         "approach the door from the men's room with its original description")
+    local look={X=568,Y=-1867,Z=14}
+    local exit={X=bathroom.stand.X,Y=bathroom.stand.Y,Z=14}
+    local back=rooms.restroom_path(look,exit)
+    local out=rooms.restroom_path(exit,look)
+    check(bathroom.party_restroom and exit.Y<=-2270 and #back==3 and back[3]==exit
+        and back[1].X>=1150 and back[2].X>=1150 and back[1].Y>-1950 and back[2].Y<-2140,
+        "walk from the Look door around both partition corners to the Open prompt")
+    check(#out==3 and out[3]==look and out[1].Y==back[2].Y and out[2].Y==back[1].Y,
+        "reverse the restroom turns on the way to the Look door")
+    check(not rooms.restroom_path({X=1118,Y=-2207},exit)
+        and not rooms.restroom_path(look,{X=655,Y=-2400}),
+        "keep direct paths from Justin and exclude the deck")
+    check(#rooms.restroom_path({X=1150,Y=-2050,Z=14},exit)==2,
+        "starting in the aisle only needs the remaining turn")
     poster.pos={X=1900,Y=-2680,Z=26}
     live=sources.by_room(player,{bathroom,poster},{X=803,Y=-2520,Z=90})
-    check(#live==2 and bathroom.stand.Y < bathroom.pos.Y and poster.sublevel=="E4_8B_Pool_LD",
+    check(#live==2 and not bathroom.party_restroom and bathroom.stand.Y < bathroom.pos.Y and poster.sublevel=="E4_8B_Pool_LD",
         "return to the deck restores loaded pool objects and the outside approach")
     sources.toggle_room_filter()
 

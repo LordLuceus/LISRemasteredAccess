@@ -479,6 +479,13 @@ function M.start(controller,entry,quiet)
     local list={}
     if legs then for _,l in ipairs(legs) do list[#list+1]={X=l[1],Y=l[2],Z=l[3]} end
     else list={goal} end
+    if entry.party_restroom and not legs then
+        local via=require("scanner.rooms").restroom_path(start,goal)
+        if via then
+            local good,pts=pcall(doors.approach,controller,pawn,start,via,emit)
+            if good and pts then list=via end
+        end
+    end
     -- Movement already held when the walk starts must be released first, so
     -- it is never mistaken for a cancel.
     M.active={controller=controller,pawn=pawn,entry=entry,target=point(target),native_from=point(start_feet),walk=plan.new(entry.name,list,entry.through and entry.through+plan.NEAR or nil),armed=not M.moving(),way_survey=way_survey}
